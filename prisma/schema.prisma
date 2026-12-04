@@ -1,0 +1,204 @@
+// Abide — Phase 1 data model
+// Multi-tenant; tenant_id filtering enforced in the server layer (see src/lib/tenant.ts).
+// Postgres RLS policies are added via a separate migration once auth is wired.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [pgvector(map: "vector"), pgcrypto]
+}
+
+// ─── TENANCY ───────────────────────────────────────────────────
+
+model Tenant {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  workosOrgId String?  @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users         Membership[]
+  wells         Well[]
+  closurePlans  ClosurePlan[]
+  uploads       Upload[]
+}
+
+model User {
+  id          String   @id @default(cuid())
+  workosId    String?  @unique
+  email       String   @unique
+  name        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  memberships Membership[]
+}
+
+enum Role {
+  OWNER
+  OPERATOR
+  COMPLIANCE
+  CONSULTANT_READONLY
+  VIEWER
+}
+
+model Membership {
+  id        String   @id @default(cuid())
+  userId    String
+  tenantId  String
+  role      Role
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tenantId])
+  @@index([tenantId])
+}
+
+// ─── WELLS & INVENTORY ─────────────────────────────────────────
+
+enum WellStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  ABANDONED
+  RECLAIMED
+  UNKNOWN
+}
+
+enum MatchConfidence {
+  HIGH
+  MEDIUM
+  LOW
+  NO_MATCH
+}
+
+model Well {
+  id             String         @id @default(cuid())
+  tenantId       String
+  licenceNumber  String         // operator-entered licence number
+  uwi            String?        // Unique Well Identifier
+  surfaceLat     Float?
+  surfaceLon     Float?
+  status         WellStatus     @default(UNKNOWN)
+  matchConfidence MatchConfidence @default(NO_MATCH)
+  aerMatchedAt   DateTime?
+  inactiveSince  DateTime?
+
+  // Four-figure cost model surfaces — never conflate these
+  aerOfficialLiabilityCents  BigInt?   // AER-published Directive 011 figure
+  aerDerivedLiabilityCents   BigInt?   // our calc using same methodology on public inputs
+  operatorAssumptionCents    BigInt?   // tenant's own cost assumption
+  // scenario outputs live in ClosurePlanLine
+
+  rawPayload Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant           Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  closurePlanLines ClosurePlanLine[]
+
+  @@unique([tenantId, licenceNumber])
+  @@index([tenantId, status])
+  @@index([tenantId, matchConfidence])
+}
+
+model Upload {
+  id        String   @id @default(cuid())
+  tenantId  String
+  filename  String
+  rowCount  Int
+  uploadedByUserId String?
+  uploadedAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, uploadedAt])
+}
+
+// ─── CLOSURE PLANNING ──────────────────────────────────────────
+
+enum ScenarioKind {
+  MATCH_AND_BANK
+  ACCELERATE
+  MINIMUM_COMPLIANCE
+  CUSTOM
+}
+
+model ClosurePlan {
+  id          String       @id @default(cuid())
+  tenantId    String
+  name        String
+  kind        ScenarioKind @default(CUSTOM)
+  horizonYears Int         @default(5)
+  startYear   Int
+  notes       String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  tenant Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lines  ClosurePlanLine[]
+
+  @@index([tenantId])
+}
+
+model ClosurePlanLine {
+  id            String      @id @default(cuid())
+  tenantId      String
+  closurePlanId String
+  wellId        String
+  plannedYear   Int
+  plannedCostCents BigInt
+  costSource    CostSource  @default(MODEL)
+  createdAt     DateTime    @default(now())
+
+  plan ClosurePlan @relation(fields: [closurePlanId], references: [id], onDelete: Cascade)
+  well Well        @relation(fields: [wellId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, closurePlanId])
+}
+
+enum CostSource {
+  AER_OFFICIAL      // Figure 1 — AER-published
+  AER_DERIVED       // Figure 2 — our calc, same methodology, public inputs
+  OPERATOR_ASSUMPTION // Figure 3 — tenant's entry
+  MODEL             // Figure 4 — scenario output
+}
+
+// ─── REGULATORY ASSISTANT (for RAG) ────────────────────────────
+
+model Directive {
+  id           String   @id @default(cuid())
+  code         String   @unique // e.g. "D-088", "D-011", "M-023"
+  title        String
+  currentVersion String?
+  effectiveDate DateTime?
+  sourceUrl     String?
+  lastVerifiedAt DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sections DirectiveSection[]
+}
+
+model DirectiveSection {
+  id          String   @id @default(cuid())
+  directiveId String
+  sectionRef  String   // e.g. "§4", "Appendix B"
+  heading     String?
+  body        String
+  effectiveDate DateTime?
+  lastVerifiedAt DateTime?
+  // embedding Unsupported("vector(1536)")?
+
+  directive Directive @relation(fields: [directiveId], references: [id], onDelete: Cascade)
+
+  @@unique([directiveId, sectionRef])
+}

@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: abide-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: abide
+      POSTGRES_PASSWORD: abide
+      POSTGRES_DB: abide
+    ports:
+      - "5432:5432"
+    volumes:
+      - abide-pgdata:/var/lib/postgresql/data
+
+volumes:
+  abide-pgdata:

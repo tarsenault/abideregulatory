@@ -1,0 +1,41 @@
+# deps
+node_modules/
+.pnp
+.pnp.*
+
+# next.js
+.next/
+out/
+
+# build
+dist/
+build/
+
+# env — NEVER commit
+.env
+.env.*
+!.env.example
+
+# prisma
+prisma/.env
+prisma/dev.db*
+
+# os
+.DS_Store
+Thumbs.db
+
+# editor
+.vscode/
+.idea/
+*.swp
+
+# logs
+*.log
+npm-debug.log*
+
+# tsbuild
+*.tsbuildinfo
+next-env.d.ts
+
+# vercel
+.vercel/
