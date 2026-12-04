@@ -1,9 +1,17 @@
 import Link from "next/link";
 import { getTenantContext, tenantDashboardKpis } from "@/lib/tenant";
 import { db } from "@/lib/db";
+import {
+  PageHeader,
+  Section,
+  Figure,
+  Rule,
+  MetaChip,
+  SourceTag,
+} from "@/components/page-chrome";
 
 function fmtCents(cents: bigint | null) {
-  if (cents === null) return "—";
+  if (cents === null || cents === undefined) return "—";
   const dollars = Number(cents) / 100;
   return `$${dollars.toLocaleString("en-CA", { maximumFractionDigits: 0 })}`;
 }
@@ -12,66 +20,127 @@ export default async function DashboardPage() {
   const ctx = await getTenantContext();
   const kpis = await tenantDashboardKpis(ctx);
 
-  // Sum of operator-assumption liabilities. Labelled as operator-entered,
-  // never as an AER figure.
   const sumResult = await db.well.aggregate({
     where: { tenantId: ctx.tenantId },
     _sum: { operatorAssumptionCents: true },
   });
   const operatorAssumptionTotal = sumResult._sum.operatorAssumptionCents;
 
-  const tiles = [
-    { label: "Wells on file", value: kpis.wellCount.toLocaleString(), caption: "across all statuses" },
-    { label: "Inactive wells", value: kpis.inactiveCount.toLocaleString(), caption: "candidates for closure planning" },
-    { label: "Operator-assumed liability", value: fmtCents(operatorAssumptionTotal), caption: "sum of your own cost entries" },
-    { label: "Uploads", value: kpis.uploadCount.toLocaleString(), caption: "CSV reconciliations to date" },
-  ];
-
   return (
     <div>
-      <p className="eyebrow">Overview</p>
-      <h1 className="mt-4 font-serif text-4xl tracking-tighter2">
-        {ctx.tenantSlug} · Operator dashboard
-      </h1>
-      <p className="mt-3 max-w-xl text-sm text-ink-60">
-        A snapshot of your well inventory. Every figure names its source. Figures
-        marked AER-official appear only after a reconciliation run against the
-        published Well Licence List.
-      </p>
+      <PageHeader
+        number="01"
+        eyebrow="Overview"
+        title={`${ctx.tenantSlug}.`}
+        italicTail="A snapshot of your wells and closure obligations."
+        lede="Every figure names its source. AER-official figures appear once a reconciliation run against the published Well Licence List completes."
+        meta={
+          <>
+            <MetaChip>Tenant · {ctx.tenantSlug}</MetaChip>
+            <MetaChip>Role · {ctx.role.toLowerCase()}</MetaChip>
+            <MetaChip>Phase 1 scaffold</MetaChip>
+          </>
+        }
+      />
 
-      <div className="mt-10 grid gap-5 md:grid-cols-4">
-        {tiles.map((t) => (
-          <div key={t.label} className="rounded border border-ink/10 bg-paper-soft p-5">
-            <div className="eyebrow">{t.label}</div>
-            <div className="mt-4 font-serif text-3xl tracking-tightish">{t.value}</div>
-            <div className="mt-2 text-xs text-ink-60">{t.caption}</div>
+      <Section eyebrow="Inventory & liability" title="Your well file today">
+        <div className="grid gap-4 md:grid-cols-4">
+          <Figure
+            label="Wells on file"
+            value={kpis.wellCount.toLocaleString()}
+            caption="Across all statuses"
+            source="operator-entered"
+          />
+          <Figure
+            label="Inactive wells"
+            value={kpis.inactiveCount.toLocaleString()}
+            caption="Candidates for closure planning"
+            source="operator-entered"
+          />
+          <Figure
+            label="Operator-assumed liability"
+            value={fmtCents(operatorAssumptionTotal)}
+            caption="Sum of your own cost entries"
+            source="operator-assumption"
+          />
+          <Figure
+            label="AER-official liability"
+            value="—"
+            caption="Published after reconciliation"
+            source="pending"
+          />
+        </div>
+      </Section>
+
+      <Section eyebrow="Four-figure cost model" title="How each number earns its place">
+        <div className="grid gap-5 border-t border-ink/10 pt-6 md:grid-cols-4">
+          {[
+            {
+              n: "I",
+              title: "AER-official",
+              body: "Published Directive 011 figure for the licence. Only this one can be quoted to the regulator.",
+              kind: "aer-official" as const,
+            },
+            {
+              n: "II",
+              title: "AER-derived",
+              body: "Our calc on the same methodology against public inputs. Named as derived, never as official.",
+              kind: "aer-derived" as const,
+            },
+            {
+              n: "III",
+              title: "Operator assumption",
+              body: "Your own cost entry. Used in scenarios; never promoted to AER-anything.",
+              kind: "operator-assumption" as const,
+            },
+            {
+              n: "IV",
+              title: "Model output",
+              body: "Scenario planner result (match-and-bank, accelerate, minimum compliance).",
+              kind: "model" as const,
+            },
+          ].map((f) => (
+            <div key={f.n} className="pr-4">
+              <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-45">
+                Figure {f.n}
+              </div>
+              <div className="mt-3 font-serif text-xl tracking-tightish">{f.title}</div>
+              <p className="mt-3 text-sm leading-relaxed text-ink-60">{f.body}</p>
+              <div className="mt-4">
+                <SourceTag kind={f.kind} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Rule />
+
+      <Section>
+        <div className="flex flex-wrap items-baseline justify-between gap-6">
+          <div className="max-w-xl">
+            <p className="eyebrow">Next</p>
+            <p className="mt-4 font-serif text-2xl leading-snug tracking-tightish">
+              Open your well inventory, or start a closure plan against your{" "}
+              <em className="font-light italic text-ink-60">2026 licensee quota.</em>
+            </p>
           </div>
-        ))}
-      </div>
-
-      <div className="mt-10 flex flex-wrap gap-3">
-        <Link
-          href="/inventory"
-          className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-sm text-paper hover:bg-ink/90"
-        >
-          View well inventory
-        </Link>
-        <Link
-          href="/closure"
-          className="inline-flex h-10 items-center rounded-full border border-ink/20 bg-paper px-5 text-sm text-ink hover:border-ink/40"
-        >
-          Closure planning
-        </Link>
-      </div>
-
-      <div className="mt-12 rounded border border-ink/10 bg-paper-soft p-6">
-        <div className="eyebrow">Phase 1 scaffold</div>
-        <p className="mt-3 text-sm text-ink-60">
-          Still to come: AER Well Licence List + Inactive Well Licence List ingestion,
-          CSV reconciliation, scenario engine for Directive 088 quotas, and the
-          grounded assistant with directive citations.
-        </p>
-      </div>
+          <div className="flex gap-3">
+            <Link
+              href="/inventory"
+              className="inline-flex h-11 items-center rounded-full bg-ink px-5 text-sm text-paper hover:bg-ink/90"
+            >
+              Well inventory →
+            </Link>
+            <Link
+              href="/closure"
+              className="inline-flex h-11 items-center rounded-full border border-ink/25 bg-paper px-5 text-sm text-ink hover:border-ink/40"
+            >
+              Closure planning
+            </Link>
+          </div>
+        </div>
+      </Section>
     </div>
   );
 }

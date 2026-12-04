@@ -64,8 +64,19 @@ export default function LandingPage() {
       </section>
 
       <footer className="border-t border-ink/10 bg-paper-soft px-10 py-10 md:px-20">
-        <div className="flex items-end justify-between text-xs text-ink-45">
-          <Brand size="sm" />
+        <div className="flex flex-wrap items-end justify-between gap-6 text-xs text-ink-45">
+          <div>
+            <Brand size="sm" />
+            <div className="mt-4 font-mono text-[11px] uppercase tracking-[0.14em]">
+              Contact ·{" "}
+              <a
+                href="mailto:hello@abideregulatory.com"
+                className="text-ink hover:underline"
+              >
+                hello@abideregulatory.com
+              </a>
+            </div>
+          </div>
           <div className="text-right font-mono uppercase tracking-[0.1em]">
             <div>Abide is a product of Hopatoo Innovation.</div>
             <div>© 2026 · All AER directive references © Alberta Energy Regulator · Fair dealing</div>

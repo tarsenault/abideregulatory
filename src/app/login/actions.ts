@@ -24,7 +24,7 @@ export async function stubLoginAction(formData: FormData) {
   const slugRaw = String(formData.get("tenantSlug") ?? "").trim().toLowerCase();
   const roleRaw = String(formData.get("role") ?? "OWNER");
 
-  const email = emailRaw || "demo@abide.test";
+  const email = emailRaw || "hello@abideregulatory.com";
   const tenantSlug = (slugRaw || "demo-operator").replace(/[^a-z0-9-]/g, "-");
   const role: Role = (VALID_ROLES as string[]).includes(roleRaw)
     ? (roleRaw as Role)
