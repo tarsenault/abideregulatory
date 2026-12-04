@@ -9,7 +9,11 @@ generator client {
 
 datasource db {
   provider   = "postgresql"
+  // Runtime: use the pooled (PgBouncer) URL on Vercel so serverless
+  // functions share connections. Prisma migrations always use directUrl
+  // (DDL doesn't work through PgBouncer in transaction mode).
   url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
   extensions = [pgvector(map: "vector"), pgcrypto]
 }
 

@@ -100,11 +100,44 @@ See [`prisma/schema.prisma`](prisma/schema.prisma). Key invariants:
 | `npm run db:push`   | `prisma db push`                    |
 | `npm run db:generate` | `prisma generate`                 |
 
-## Deployment
+## Deployment (Vercel + Neon)
 
-Staging + prod live on Vercel; Postgres on Neon (or any Postgres with pgvector).
-Set the same env vars with `AUTH_MODE=workos`. Run `prisma migrate deploy` on
-first deploy.
+Production target: **www.abideregulatory.com**.
+
+1. **Create the Vercel project**
+   - Go to [vercel.com/new](https://vercel.com/new) → **Import Git Repository** → pick `tarsenault/abideregulatory`.
+   - Framework preset: Next.js (auto-detected).
+   - Root dir: `./`.
+   - Build command: leave as default — our `package.json` already runs `prisma generate && next build`.
+
+2. **Env vars** (Project Settings → Environment Variables → Production)
+
+   | Name                   | Value                                                                 |
+   | ---------------------- | --------------------------------------------------------------------- |
+   | `DATABASE_URL`         | Neon **pooled** URL (hostname contains `-pooler.`)                    |
+   | `DIRECT_URL`           | Neon **direct** URL (same hostname minus `-pooler`)                   |
+   | `AUTH_MODE`            | `stub` (dev-demo) or `workos` (real sign-in)                          |
+   | `NEXT_PUBLIC_APP_URL`  | `https://www.abideregulatory.com`                                     |
+   | `WORKOS_API_KEY`       | from WorkOS dashboard (only if `AUTH_MODE=workos`)                    |
+   | `WORKOS_CLIENT_ID`     | from WorkOS dashboard                                                 |
+   | `WORKOS_COOKIE_PASSWORD` | `openssl rand -base64 32`                                           |
+   | `WORKOS_REDIRECT_URI` | `https://www.abideregulatory.com/api/auth/callback`                   |
+
+3. **First-run DB setup** (once, from your laptop pointing at prod Neon)
+   ```bash
+   DATABASE_URL="<neon direct url>" DIRECT_URL="<neon direct url>" \
+     npx prisma@6 db push
+   ```
+   Prisma will create tables + enable pgvector/pgcrypto extensions on Neon.
+
+4. **Custom domain**
+   - Vercel → Project → **Settings → Domains** → add `www.abideregulatory.com` and `abideregulatory.com`.
+   - Vercel will show the DNS records. At your registrar:
+     - `www` → **CNAME** → `cname.vercel-dns.com`
+     - apex (`@`) → **A** → `76.76.21.21`
+   - Wait for propagation (a few minutes). Vercel issues an SSL cert automatically.
+
+5. **Push to deploy.** Every `git push origin main` triggers a Vercel build.
 
 ## Non-negotiables (from CLAUDE.md)
 
