@@ -27,9 +27,9 @@ export default function LandingPage() {
 
       <section className="px-10 pb-24 pt-20 md:px-20">
         <p className="eyebrow">Built for Alberta upstream operators · 100–2,000 wells</p>
-        <h1 className="mt-6 max-w-4xl font-serif text-5xl leading-[1.05] tracking-tighter2 md:text-7xl">
+        <h1 className="mt-6 max-w-4xl font-light text-5xl leading-[1.04] tracking-[-0.03em] md:text-7xl">
           Plan your Directive 088 licensee quota in an{" "}
-          <em className="font-light italic">afternoon.</em>
+          <em className="">afternoon.</em>
         </h1>
         <p className="mt-8 max-w-xl text-lg text-ink-60">
           Abide reconciles your well inventory against the AER&rsquo;s public records, models
@@ -53,8 +53,8 @@ export default function LandingPage() {
       </section>
 
       <section className="border-t border-ink/10 bg-paper-soft px-10 py-20 md:px-20">
-        <p className="eyebrow">(01) Abide</p>
-        <p className="mt-10 max-w-4xl font-serif text-3xl leading-snug tracking-tightish md:text-4xl">
+        <p className="eyebrow">Abide</p>
+        <p className="mt-10 max-w-4xl font-light text-3xl leading-snug tracking-tightish md:text-4xl">
           Successful closure planning in Alberta&rsquo;s new liability regime.{" "}
           <span className="text-ink-60">
             One place to reconcile wells, plan spend against your quota, and get answers you
@@ -67,7 +67,7 @@ export default function LandingPage() {
         <div className="flex flex-wrap items-end justify-between gap-6 text-xs text-ink-45">
           <div>
             <Brand size="sm" />
-            <div className="mt-4 font-mono text-[11px] uppercase tracking-[0.14em]">
+            <div className="mt-4 font-mono text-[11px] tracking-[0.02em]">
               Contact ·{" "}
               <a
                 href="mailto:hello@abideregulatory.com"
@@ -77,7 +77,7 @@ export default function LandingPage() {
               </a>
             </div>
           </div>
-          <div className="text-right font-mono uppercase tracking-[0.1em]">
+          <div className="text-right font-mono tracking-[0.02em]">
             <div>Abide is a product of Hopatoo Innovation.</div>
             <div>© 2026 · All AER directive references © Alberta Energy Regulator · Fair dealing</div>
           </div>

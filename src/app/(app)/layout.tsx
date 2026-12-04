@@ -10,7 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar tenantName={session.tenantSlug} />
       <main className="flex-1 overflow-y-auto">
         <header className="flex items-center justify-between border-b border-ink/10 bg-paper px-12 py-5">
-          <div className="flex items-center gap-6 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-45">
+          <div className="flex items-center gap-6 font-mono text-[11px] tracking-[0.02em] text-ink-45">
             <span>
               As of <span className="text-ink-60">{today}</span>
             </span>
@@ -24,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </span>
           </div>
           <form action="/api/auth/logout" method="post">
-            <button className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-60 hover:text-ink">
+            <button className="font-mono text-[11px] tracking-[0.02em] text-ink-60 hover:text-ink">
               Sign out →
             </button>
           </form>

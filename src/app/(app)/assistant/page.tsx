@@ -7,7 +7,6 @@ export default async function AssistantPage() {
   return (
     <div>
       <PageHeader
-        number="04"
         eyebrow="Regulatory assistant"
         title="Answers you can cite"
         italicTail="to the board."
@@ -22,27 +21,27 @@ export default async function AssistantPage() {
       />
 
       <Section eyebrow="Example" title="A grounded answer looks like this">
-        <div className="overflow-hidden rounded-sm bg-ink text-paper">
+        <div className="overflow-hidden rounded-md bg-ink text-paper">
           <div className="px-7 py-6">
-            <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60">
+            <div className="font-mono text-[11px] tracking-[0.02em] text-paper/60">
               Question
             </div>
-            <p className="mt-4 max-w-2xl font-serif text-2xl leading-snug tracking-tightish">
+            <p className="mt-4 max-w-2xl font-light text-2xl leading-snug tracking-tightish">
               &ldquo;What changed in{" "}
-              <em className="font-light italic text-paper/70">Bulletin 2026-18</em>?&rdquo;
+              <em className="text-paper/70">Bulletin 2026-18</em>?&rdquo;
             </p>
           </div>
           <div className="border-t border-paper/10 px-7 py-6">
-            <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60">
+            <div className="font-mono text-[11px] tracking-[0.02em] text-paper/60">
               Answer
             </div>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-paper">
               Section 4 of Directive 088 now uses the term{" "}
-              <em className="font-serif italic">&ldquo;licensee quota&rdquo;</em> in
+              <em className="">&ldquo;licensee quota&rdquo;</em> in
               place of &ldquo;mandatory closure spend.&rdquo; The underlying
               calculation is unchanged; language is updated to match D-013 vocabulary.
             </p>
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px] uppercase tracking-[0.14em] text-paper/60">
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px] tracking-[0.02em] text-paper/60">
               <span>
                 Source · <span className="text-paper">D-088 §4</span>
               </span>
@@ -77,10 +76,10 @@ export default async function AssistantPage() {
             },
           ].map((r) => (
             <div key={r.n}>
-              <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-45">
+              <div className="font-mono text-[11px] tracking-[0.02em] text-ink-45">
                 Rule {r.n}
               </div>
-              <div className="mt-3 font-serif text-xl tracking-tightish">{r.title}</div>
+              <div className="mt-3 text-xl font-medium leading-[1.3]">{r.title}</div>
               <p className="mt-3 text-sm leading-relaxed text-ink-60">{r.body}</p>
             </div>
           ))}
@@ -90,12 +89,12 @@ export default async function AssistantPage() {
       <Rule />
 
       <Section>
-        <div className="rounded-sm border border-dashed border-ink/25 bg-paper-soft p-10">
+        <div className="rounded-md border border-dashed border-ink/25 bg-paper-soft p-10">
           <div className="eyebrow">Phase 2</div>
-          <p className="mt-4 max-w-2xl font-serif text-xl leading-snug tracking-tightish">
+          <p className="mt-4 max-w-2xl font-light text-xl leading-snug tracking-tightish">
             The assistant turns on once the AER directive corpus is ingested and
             embedded.{" "}
-            <em className="font-light italic text-ink-60">
+            <em className="text-ink-60">
               The citation shape above is the contract — not a mock.
             </em>
           </p>

@@ -29,7 +29,6 @@ export default async function DashboardPage() {
   return (
     <div>
       <PageHeader
-        number="01"
         eyebrow="Overview"
         title={`${ctx.tenantSlug}.`}
         italicTail="A snapshot of your wells and closure obligations."
@@ -101,10 +100,10 @@ export default async function DashboardPage() {
             },
           ].map((f) => (
             <div key={f.n} className="pr-4">
-              <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-45">
+              <div className="font-mono text-[11px] tracking-[0.02em] text-ink-45">
                 Figure {f.n}
               </div>
-              <div className="mt-3 font-serif text-xl tracking-tightish">{f.title}</div>
+              <div className="mt-3 text-xl font-medium leading-[1.3]">{f.title}</div>
               <p className="mt-3 text-sm leading-relaxed text-ink-60">{f.body}</p>
               <div className="mt-4">
                 <SourceTag kind={f.kind} />
@@ -120,9 +119,9 @@ export default async function DashboardPage() {
         <div className="flex flex-wrap items-baseline justify-between gap-6">
           <div className="max-w-xl">
             <p className="eyebrow">Next</p>
-            <p className="mt-4 font-serif text-2xl leading-snug tracking-tightish">
+            <p className="mt-4 font-light text-2xl leading-snug tracking-tightish">
               Open your well inventory, or start a closure plan against your{" "}
-              <em className="font-light italic text-ink-60">2026 licensee quota.</em>
+              <em className="text-ink-60">2026 licensee quota.</em>
             </p>
           </div>
           <div className="flex gap-3">

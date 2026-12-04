@@ -1,13 +1,15 @@
+// Abide mark — same paths as the marketing site's logo, recoloured via currentColor.
 export function BrandMark({ className = "" }: { className?: string }) {
   return (
-    <span
-      className={`inline-flex flex-col justify-between ${className}`}
-      aria-hidden="true"
-    >
-      <i className="block h-[2px] w-full rounded-sm bg-current" />
-      <i className="block h-[2px] w-[72%] rounded-sm bg-current" />
-      <i className="block h-[2px] w-[50%] rounded-sm bg-current" />
-    </span>
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className={className}>
+      <g stroke="currentColor" strokeWidth="5.2" strokeLinecap="round">
+        <path d="M16.26 13H47.74" />
+        <path d="M10 22H54" />
+        <path d="M14.02 31H49.98" />
+        <path d="M9.26 40H54.74" />
+        <path d="M14.32 49H49.68" />
+      </g>
+    </svg>
   );
 }
 
@@ -19,16 +21,16 @@ export function Brand({
   inverted?: boolean;
 }) {
   const sizes = {
-    sm: { text: "text-base", mark: "h-3.5 w-5 gap-[2px]" },
-    md: { text: "text-lg", mark: "h-4 w-6 gap-[3px]" },
-    lg: { text: "text-3xl font-serif", mark: "h-5 w-7 gap-[3px]" },
+    sm: { text: "text-lg", mark: "size-6", gap: "gap-2" },
+    md: { text: "text-[26px]", mark: "size-8", gap: "gap-3" },
+    lg: { text: "text-[32px]", mark: "size-10", gap: "gap-3" },
   }[size];
   return (
     <span
-      className={`inline-flex items-center gap-3 ${inverted ? "text-paper" : "text-ink"} ${sizes.text}`}
+      className={`inline-flex items-center ${sizes.gap} ${inverted ? "text-paper" : "text-ink"}`}
     >
       <BrandMark className={sizes.mark} />
-      <span className="font-medium tracking-tight">Abide</span>
+      <span className={`${sizes.text} leading-[1.3] tracking-[-0.03em]`}>Abide</span>
     </span>
   );
 }

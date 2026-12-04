@@ -1,34 +1,45 @@
 import type { Config } from "tailwindcss";
 
+// Palette and type mirror the marketing site (abideregulatory.com):
+// Geist + Geist Mono, cool paper surfaces, ink text, moss accent.
 export default {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       fontFamily: {
-        serif: ["var(--font-fraunces)", "Georgia", "serif"],
-        sans: ["var(--font-inter)", "ui-sans-serif", "system-ui"],
-        mono: ["var(--font-jetbrains)", "ui-monospace", "monospace"],
+        sans: ["var(--font-geist)", "ui-sans-serif", "system-ui", "sans-serif"],
+        // Headings previously used a display serif; the site sets them in light Geist.
+        serif: ["var(--font-geist)", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
       },
       colors: {
         paper: {
-          DEFAULT: "#EFE8DC",
-          soft: "#F3EEE4",
-          deep: "#E6DFCE",
+          DEFAULT: "#F3F3F0",
+          soft: "#FFFFFF",
+          deep: "#E7E8E3",
         },
         ink: {
-          DEFAULT: "#171A1C",
-          soft: "#262A2D",
-          60: "#595955",
-          45: "#8A8880",
+          DEFAULT: "#0F1112",
+          soft: "#2A2E31",
+          60: "#5D6874",
+          45: "#66717C",
         },
         prairie: {
-          moss: "#4D5940",
-          field: "#6B7A52",
+          moss: "#3F5A2A",
+          field: "#3F5A2A",
         },
+        moss: {
+          DEFAULT: "#3F5A2A",
+          tint: "#E3EADB",
+        },
+        sage: "#A8BB86",
       },
       letterSpacing: {
-        tightish: "-0.02em",
-        tighter2: "-0.028em",
+        tightish: "-0.015em",
+        tighter2: "-0.035em",
+      },
+      borderRadius: {
+        sm: "0.375rem",
       },
     },
   },
