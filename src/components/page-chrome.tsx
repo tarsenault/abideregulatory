@@ -20,7 +20,7 @@ export function PageHeader({
   return (
     <header className="border-b border-ink/10 pb-10">
       <p className="eyebrow">{eyebrow}</p>
-      <h1 className="mt-5 max-w-3xl text-balance text-[44px] font-light leading-[1.04] tracking-[-0.03em] lg:text-[64px]">
+      <h1 className="mt-5 max-w-3xl text-balance text-[38px] font-light leading-[1.04] tracking-[-0.03em] md:text-[44px] lg:text-[64px]">
         {title}
         {italicTail ? (
           <>
