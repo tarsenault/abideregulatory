@@ -17,10 +17,27 @@ const query = z.object({
 const money = (n: number | null) => (n === null ? "" : `$${Math.round(n).toLocaleString("en-CA")}`);
 const years = (y: number | null) => (y === null ? "" : `${y.toFixed(1)} yrs`);
 
+// Cells that start with = + - @ are read as formulas by spreadsheets, so they get a
+// leading quote. Real numbers are exempt so negative gaps still sum in Excel.
 function csvCell(v: string | number | null) {
-  const s = v === null ? "" : String(v);
+  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";
+  const s = v === null ? "" : v;
   const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+// The built-in Helvetica only encodes WinAnsi; anything else (CJK, macrons, the
+// Unicode minus) makes pdf-lib throw, so map lookalikes and strip accents.
+const WIN_ANSI_EXTRA = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ");
+function pdfSafe(s: string) {
+  return Array.from(s.replace(/\u2212/g, "-"))
+    .map((ch) => {
+      const c = ch.codePointAt(0)!;
+      if ((c >= 0x20 && c <= 0x7e) || (c >= 0xa0 && c <= 0xff) || WIN_ANSI_EXTRA.has(ch)) return ch;
+      const base = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      return base && base.codePointAt(0)! <= 0x7e ? base : "?";
+    })
+    .join("");
 }
 
 function totalsOf(rows: WellAnalysis[]) {
@@ -41,7 +58,7 @@ function buildCsv(tenantName: string, rows: WellAnalysis[], budget: number) {
     ["Generated", new Date().toISOString()],
     ["Budget", money(budget)],
     ["Planning cost", money(t.cost)],
-    ["Budget remaining", money(budget - t.cost)],
+    [budget - t.cost < 0 ? "Over budget" : "Budget remaining", money(Math.abs(budget - t.cost))],
     ["Operator-estimated liability removed", money(t.operator)],
     [`AER-derived liability removed${t.demo ? " (demo figures)" : ""}`, money(t.derived)],
     [],
@@ -63,12 +80,12 @@ function buildCsv(tenantName: string, rows: WellAnalysis[], budget: number) {
       r.licenceNumber,
       r.uwi,
       r.status,
-      r.inactiveYears === null ? null : r.inactiveYears.toFixed(1),
+      r.inactiveYears === null ? null : Number(r.inactiveYears.toFixed(1)),
       r.operatorDollars,
       r.derivedDollars,
       r.derivedDollars === null ? "" : r.derivedIsDemo ? "Demo (illustrative)" : "AER-derived",
       r.gapDollars,
-      r.gapPct === null ? null : r.gapPct.toFixed(1),
+      r.gapPct === null ? null : Number(r.gapPct.toFixed(1)),
       r.planningCostDollars,
       `${r.priority} ${r.priorityBand}`,
       r.requirement.label,
@@ -86,7 +103,7 @@ function buildCsv(tenantName: string, rows: WellAnalysis[], budget: number) {
 async function buildPdf(tenantName: string, rows: WellAnalysis[], budget: number) {
   const t = totalsOf(rows);
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`Closure plan summary - ${tenantName}`);
+  pdf.setTitle(pdfSafe(`Closure plan summary - ${tenantName}`));
   pdf.setProducer("Abide");
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -100,8 +117,9 @@ async function buildPdf(tenantName: string, rows: WellAnalysis[], budget: number
   let page: PDFPage = pdf.addPage([W, H]);
   let y = H - M;
   const text = (s: string, x: number, size = 9, f: PDFFont = font, color = ink) =>
-    page.drawText(s, { x, y, size, font: f, color });
-  const fit = (s: string, width: number, size = 8) => {
+    page.drawText(pdfSafe(s), { x, y, size, font: f, color });
+  const fit = (raw: string, width: number, size = 8) => {
+    const s = pdfSafe(raw);
     let out = s;
     while (out.length > 1 && font.widthOfTextAtSize(out, size) > width) out = out.slice(0, -1);
     return out === s ? s : out.slice(0, -1) + "...";

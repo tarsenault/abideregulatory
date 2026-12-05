@@ -22,7 +22,7 @@ const money = (n: number) => `$${Math.round(n).toLocaleString("en-CA")}`;
 export function ClosurePlanner({ wells, defaultBudget }: { wells: PlannerWell[]; defaultBudget: number }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [budgetText, setBudgetText] = useState(String(defaultBudget));
-  const budget = Math.max(0, Number(budgetText.replace(/[^0-9.]/g, "")) || 0);
+  const budget = Math.min(1e11, Math.max(0, Number(budgetText.replace(/[^0-9.]/g, "")) || 0));
 
   const totals = useMemo(() => {
     let operator = 0;
