@@ -18,7 +18,6 @@ export default async function SettingsPage() {
   return (
     <div>
       <PageHeader
-        number="05"
         eyebrow="Settings"
         title="Your tenant"
         italicTail="and session."
@@ -38,8 +37,8 @@ export default async function SettingsPage() {
               <dt className="eyebrow">{r.label}</dt>
               <dd
                 className={`mt-3 ${
-                  r.mono ? "font-mono text-xs text-ink" : "text-base text-ink"
-                }`}
+ r.mono ? "font-mono text-xs text-ink" : "text-base text-ink"
+ }`}
               >
                 {r.value}
               </dd>
@@ -66,8 +65,8 @@ export default async function SettingsPage() {
               body: "Every Prisma query against a tenant-bearing model passes through getTenantContext() and filters on tenantId.",
             },
           ].map((r) => (
-            <div key={r.title} className="rounded-sm border border-ink/10 bg-paper-soft p-6">
-              <div className="font-serif text-lg tracking-tightish">{r.title}</div>
+            <div key={r.title} className="rounded-md border border-ink/10 bg-paper-soft p-6">
+              <div className="text-lg font-medium leading-[1.3]">{r.title}</div>
               <p className="mt-3 text-sm leading-relaxed text-ink-60">{r.body}</p>
             </div>
           ))}

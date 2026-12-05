@@ -2,27 +2,57 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --font-fraunces: "Fraunces", Georgia, serif;
-  --font-inter: "Inter", system-ui, sans-serif;
-  --font-jetbrains: "JetBrains Mono", ui-monospace, monospace;
-}
-
 html {
   -webkit-font-smoothing: antialiased;
+  color-scheme: light;
 }
 
 body {
-  background: #EFE8DC;
-  color: #171A1C;
-  font-family: var(--font-inter);
+  background: #f3f3f0;
+  color: #0f1112;
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
 }
 
+::selection {
+  background: #e3eadb;
+  color: #0f1112;
+}
+
+/* Headings match the marketing site: light Geist with tight tracking. */
+h1,
+h2 {
+  font-weight: 300;
+}
+
+/* Emphasis tails render as a quieter tone, not italic, like the site. */
+em {
+  font-style: normal;
+}
+
+/* Abide / Label — moss dot + mono eyebrow, as on abideregulatory.com. */
 .eyebrow {
-  font-family: var(--font-jetbrains);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #595955;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #5d6874;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: #3f5a2a;
+}
+
+:focus-visible {
+  outline: 2px solid #3f5a2a;
+  outline-offset: 2px;
 }

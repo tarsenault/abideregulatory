@@ -31,7 +31,6 @@ export default async function ClosurePage() {
   return (
     <div>
       <PageHeader
-        number="03"
         eyebrow="Closure planning"
         title="Build a five-year plan"
         italicTail="against your licensee quota."
@@ -50,13 +49,13 @@ export default async function ClosurePage() {
           {SCENARIOS.map((s) => (
             <article
               key={s.kind}
-              className="flex flex-col rounded-sm border border-ink/10 bg-paper-soft p-7"
+              className="flex flex-col rounded-md border border-ink/10 bg-paper-soft p-7"
             >
-              <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-45">
+              <div className="font-mono text-[11px] tracking-[0.02em] text-ink-45">
                 Scenario {s.n}
               </div>
-              <h3 className="mt-4 font-serif text-2xl tracking-tightish">{s.kind}</h3>
-              <p className="mt-3 font-serif text-base italic text-ink-60">{s.tagline}</p>
+              <h3 className="mt-4 text-[26px] font-light leading-[1.3] tracking-[-0.012em]">{s.kind}</h3>
+              <p className="mt-3 font-light text-base text-ink-60">{s.tagline}</p>
               <p className="mt-5 text-sm leading-relaxed text-ink">{s.body}</p>
               <div className="mt-6 border-t border-ink/10 pt-4">
                 <div className="eyebrow">Best for</div>
@@ -75,7 +74,7 @@ export default async function ClosurePage() {
             <p className="text-base leading-relaxed text-ink">
               The planner produces a line per well per year. Each line records the licence
               number, the planned year, the cost cents, and — critically — the{" "}
-              <em className="font-serif italic">source of that cost figure</em>.
+              <em className="">source of that cost figure</em>.
             </p>
             <p className="mt-5 text-sm leading-relaxed text-ink-60">
               An operator assumption can never be exported as an AER-official liability. A
@@ -90,22 +89,22 @@ export default async function ClosurePage() {
             </div>
           </div>
 
-          <div className="rounded-sm border border-ink/10 bg-paper-soft p-6">
+          <div className="rounded-md border border-ink/10 bg-paper-soft p-6">
             <div className="eyebrow">Example line</div>
             <div className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
-              <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-45">
+              <span className="font-mono text-[11px] tracking-[0.02em] text-ink-45">
                 Licence
               </span>
               <span className="font-mono text-ink">0345678</span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-45">
+              <span className="font-mono text-[11px] tracking-[0.02em] text-ink-45">
                 Planned year
               </span>
               <span className="font-mono text-ink">2028</span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-45">
+              <span className="font-mono text-[11px] tracking-[0.02em] text-ink-45">
                 Planned cost
               </span>
               <span className="font-mono text-ink">$112,000</span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-45">
+              <span className="font-mono text-[11px] tracking-[0.02em] text-ink-45">
                 Source
               </span>
               <span>
@@ -119,11 +118,11 @@ export default async function ClosurePage() {
       <Rule />
 
       <Section>
-        <div className="rounded-sm border border-dashed border-ink/25 bg-paper-soft p-10">
+        <div className="rounded-md border border-dashed border-ink/25 bg-paper-soft p-10">
           <div className="eyebrow">Phase 2</div>
-          <p className="mt-4 max-w-2xl font-serif text-xl leading-snug tracking-tightish text-ink">
+          <p className="mt-4 max-w-2xl font-light text-xl leading-snug tracking-tightish text-ink">
             The scenario engine runs once the AER Well Licence List importer lands.{" "}
-            <em className="font-light italic text-ink-60">
+            <em className="text-ink-60">
               Until then, this screen describes the model your team will plan against.
             </em>
           </p>
