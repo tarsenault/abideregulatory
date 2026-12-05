@@ -3,7 +3,7 @@ import { Sidebar } from "@/components/nav";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Edmonton" }).format(new Date());
 
   return (
     <div className="flex min-h-screen bg-paper">
