@@ -1,4 +1,7 @@
 import { getTenantContext } from "@/lib/tenant";
+import { db } from "@/lib/db";
+import { analyseWells, fmtYears } from "@/lib/liability";
+import { ClosurePlanner, type PlannerWell } from "@/components/closure/closure-planner";
 import { PageHeader, Section, Rule, MetaChip, SourceTag } from "@/components/page-chrome";
 
 const SCENARIOS = [
@@ -27,6 +30,24 @@ const SCENARIOS = [
 
 export default async function ClosurePage() {
   const ctx = await getTenantContext();
+  const wells = await db.well.findMany({ where: { tenantId: ctx.tenantId }, take: 500 });
+  const candidates: PlannerWell[] = analyseWells(wells)
+    .filter((w) => w.status !== "ACTIVE" && w.status !== "RECLAIMED" && w.planningCostDollars !== null)
+    .sort((a, b) => b.priority - a.priority)
+    .map((w) => ({
+      id: w.id,
+      licenceNumber: w.licenceNumber,
+      uwi: w.uwi,
+      status: w.status,
+      inactiveLabel: fmtYears(w.inactiveYears),
+      operatorDollars: w.operatorDollars,
+      derivedDollars: w.derivedDollars,
+      derivedIsDemo: w.derivedIsDemo,
+      planningCostDollars: w.planningCostDollars,
+      priority: w.priority,
+      priorityBand: w.priorityBand,
+      requirementLabel: w.requirement.label,
+    }));
 
   return (
     <div>
@@ -43,6 +64,19 @@ export default async function ClosurePage() {
           </>
         }
       />
+
+      <Section eyebrow="Closure planner" title="Pick wells, check them against your budget, export the plan">
+        {candidates.length ? (
+          <ClosurePlanner wells={candidates} defaultBudget={500000} />
+        ) : (
+          <p className="text-sm text-ink-60">
+            No inactive, suspended or abandoned wells with a cost figure yet. Add operator estimates or run
+            reconciliation on the inventory page.
+          </p>
+        )}
+      </Section>
+
+      <Rule />
 
       <Section eyebrow="Scenarios" title="Pick the strategy that matches your capital plan">
         <div className="mt-2 grid gap-6 md:grid-cols-3">

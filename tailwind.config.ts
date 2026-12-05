@@ -33,6 +33,11 @@ export default {
           tint: "#E3EADB",
         },
         sage: "#A8BB86",
+        // Under-estimate flag: where the operator's figure is below the AER-derived one.
+        flag: {
+          DEFAULT: "#9A3B1E",
+          tint: "#F6E7DF",
+        },
       },
       letterSpacing: {
         tightish: "-0.015em",
