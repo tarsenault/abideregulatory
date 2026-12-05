@@ -10,5 +10,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "WorkOS auth disabled" }, { status: 404 });
   }
   const { handleAuth } = await import("@workos-inc/authkit-nextjs");
-  return handleAuth()(req);
+  return handleAuth({ returnPathname: "/dashboard" })(req);
 }
