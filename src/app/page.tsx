@@ -78,7 +78,6 @@ export default function LandingPage() {
             </div>
           </div>
           <div className="text-right font-mono tracking-[0.02em]">
-            <div>Abide is a product of Hopatoo Innovation.</div>
             <div>© 2026 · All AER directive references © Alberta Energy Regulator · Fair dealing</div>
           </div>
         </div>

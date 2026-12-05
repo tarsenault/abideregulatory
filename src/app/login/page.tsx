@@ -36,10 +36,6 @@ export default function LoginPage() {
 
           <div className="font-mono text-[11px] leading-relaxed tracking-[0.02em] text-ink-45">
             <div>
-              A product of{" "}
-              <span className="text-ink">Hopatoo Innovation.</span>
-            </div>
-            <div className="mt-2">
               Contact ·{" "}
               <a
                 href="mailto:hello@abideregulatory.com"
