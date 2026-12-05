@@ -25,8 +25,7 @@ export default function LoginPage() {
           <div>
             <p className="eyebrow">Sign in</p>
             <h1 className="mt-5 max-w-sm font-light text-5xl leading-[1.04] tracking-[-0.03em]">
-              Plan your quota in an{" "}
-              <em className="text-ink-60">afternoon.</em>
+              Plan your quota in an <em className="text-ink-60">afternoon.</em>
             </h1>
             <p className="mt-6 max-w-sm text-base leading-relaxed text-ink-60">
               Abide reconciles your well inventory against the AER&rsquo;s public records,

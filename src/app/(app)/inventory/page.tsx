@@ -2,14 +2,18 @@ import { getTenantContext } from "@/lib/tenant";
 import { db } from "@/lib/db";
 import { PageHeader, Rule, MetaChip } from "@/components/page-chrome";
 
+function Empty() {
+  return <span className="font-sans text-ink-45">—</span>;
+}
+
 function fmtCents(cents: bigint | null) {
-  if (cents === null) return "—";
+  if (cents === null) return null;
   const dollars = Number(cents) / 100;
   return `$${dollars.toLocaleString("en-CA", { maximumFractionDigits: 0 })}`;
 }
 
 function fmtDate(d: Date | null) {
-  if (!d) return "—";
+  if (!d) return null;
   return d.toISOString().slice(0, 10);
 }
 
@@ -102,7 +106,7 @@ export default async function InventoryPage() {
                       {w.licenceNumber}
                     </td>
                     <td className="px-5 py-4 font-mono text-[11px] text-ink-60">
-                      {w.uwi ?? "—"}
+                      {w.uwi ?? <Empty />}
                     </td>
                     <td className="px-5 py-4">
                       <span
@@ -114,16 +118,16 @@ export default async function InventoryPage() {
                       </span>
                     </td>
                     <td className="px-5 py-4 font-mono text-[11px] text-ink-60">
-                      {fmtDate(w.inactiveSince)}
+                      {fmtDate(w.inactiveSince) ?? <Empty />}
                     </td>
                     <td className="px-5 py-4 text-ink-45">
-                      {fmtCents(w.aerOfficialLiabilityCents)}
+                      {fmtCents(w.aerOfficialLiabilityCents) ?? <Empty />}
                     </td>
                     <td className="px-5 py-4 text-ink-45">
-                      {fmtCents(w.aerDerivedLiabilityCents)}
+                      {fmtCents(w.aerDerivedLiabilityCents) ?? <Empty />}
                     </td>
                     <td className="px-5 py-4 text-ink">
-                      {fmtCents(w.operatorAssumptionCents)}
+                      {fmtCents(w.operatorAssumptionCents) ?? <Empty />}
                     </td>
                     <td className="px-5 py-4 font-mono text-[11px] tracking-[0.02em] text-ink-45">
                       {w.matchConfidence.toLowerCase().replace("_", " ")}

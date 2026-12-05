@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { clearSession } from "@/lib/auth";
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   await clearSession();
-  return NextResponse.redirect(new URL("/login", process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"));
+  // Redirect on the host that served the request so sign-out stays on the portal.
+  // 303 turns the POST into a GET for /login.
+  return NextResponse.redirect(new URL("/login", request.url), 303);
 }
