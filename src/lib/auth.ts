@@ -33,24 +33,45 @@ export async function getSession(): Promise<Session | null> {
     }
   }
 
-  // AUTH_MODE === "workos" — delegate to @workos-inc/authkit-nextjs.
-  // Imported lazily so stub mode doesn't require WorkOS env vars.
+  // AUTH_MODE === "workos" — WorkOS proves who the user is; our database decides
+  // which tenant they belong to and what role they hold. A WorkOS user with no
+  // Membership row gets no session, so signing up at WorkOS alone grants nothing.
   const { withAuth } = await import("@workos-inc/authkit-nextjs");
   const { user } = await withAuth();
   if (!user) return null;
 
-  // Tenant resolution: look up membership on WorkOS org id.
-  // In production this would query Prisma; keeping the scaffold light, we
-  // return a deterministic shape and let the dashboard route load the real
-  // membership from the database.
+  const { db } = await import("./db");
+  const email = user.email.toLowerCase();
+  const dbUser =
+    (await db.user.findUnique({ where: { workosId: user.id } })) ??
+    (await db.user.findUnique({ where: { email } }));
+  if (!dbUser) return null;
+  if (!dbUser.workosId) {
+    await db.user.update({ where: { id: dbUser.id }, data: { workosId: user.id } });
+  }
+
+  const membership = await db.membership.findFirst({
+    where: { userId: dbUser.id },
+    orderBy: { createdAt: "asc" },
+    include: { tenant: true },
+  });
+  if (!membership) return null;
+
   return {
-    userId: user.id,
-    email: user.email,
-    name: user.firstName ?? null,
-    tenantId: "",
-    tenantSlug: "",
-    role: "VIEWER",
+    userId: dbUser.id,
+    email: dbUser.email,
+    name: dbUser.name ?? user.firstName ?? null,
+    tenantId: membership.tenantId,
+    tenantSlug: membership.tenant.slug,
+    role: membership.role,
   };
+}
+
+export async function isSignedInWithoutAccess(): Promise<boolean> {
+  if (env.AUTH_MODE !== "workos") return false;
+  const { withAuth } = await import("@workos-inc/authkit-nextjs");
+  const { user } = await withAuth();
+  return Boolean(user) && !(await getSession());
 }
 
 export async function requireSession(): Promise<Session> {
@@ -76,4 +97,14 @@ export async function setStubSession(s: Session) {
 
 export async function clearSession() {
   (await cookies()).delete(STUB_COOKIE);
+}
+
+// Ends the WorkOS session and returns the WorkOS logout URL to send the browser to.
+export async function workosLogoutUrl(returnTo: string): Promise<string | null> {
+  if (env.AUTH_MODE !== "workos") return null;
+  const { withAuth, getWorkOS } = await import("@workos-inc/authkit-nextjs");
+  const { sessionId } = await withAuth();
+  (await cookies()).delete("wos-session");
+  if (!sessionId) return null;
+  return getWorkOS().userManagement.getLogoutUrl({ sessionId, returnTo });
 }

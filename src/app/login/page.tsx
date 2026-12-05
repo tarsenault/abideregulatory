@@ -2,9 +2,17 @@ import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { env } from "@/lib/env";
 import { stubLoginAction } from "./actions";
+import { isSignedInWithoutAccess } from "@/lib/auth";
 
-export default function LoginPage() {
+export default async function LoginPage() {
   const isStub = env.AUTH_MODE === "stub";
+  let signInUrl = "";
+  let noAccess = false;
+  if (!isStub) {
+    const { getSignInUrl } = await import("@workos-inc/authkit-nextjs");
+    signInUrl = await getSignInUrl();
+    noAccess = await isSignedInWithoutAccess();
+  }
   return (
     <main className="min-h-screen bg-paper text-ink">
       <header className="flex items-center justify-between px-10 py-6 md:px-20">
@@ -52,12 +60,12 @@ export default function LoginPage() {
           <div className="w-full max-w-md">
             <p className="eyebrow">Enter the portal</p>
             <h2 className="mt-4 font-light text-3xl tracking-[-0.03em]">
-              {isStub ? "Choose your demo tenant" : "Continue with WorkOS"}
+              {isStub ? "Choose your demo tenant" : "Sign in to your account"}
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-ink-60">
               {isStub
                 ? "Development mode. Pick any email + tenant slug — each slug is an isolated tenant with its own well file."
-                : "You'll be redirected to WorkOS to authenticate against your organization."}
+                : "Use the email and password Abide set up for your company. You'll only see your own company's wells."}
             </p>
 
             {isStub ? (
@@ -109,12 +117,26 @@ export default function LoginPage() {
                 </p>
               </form>
             ) : (
-              <a
-                href="/api/auth/workos"
-                className="mt-10 inline-flex h-12 w-full items-center justify-center rounded-full bg-ink text-sm text-paper hover:bg-ink/90"
-              >
-                Continue with WorkOS →
-              </a>
+              <div className="mt-10 space-y-4">
+                {noAccess ? (
+                  <p
+                    role="alert"
+                    className="rounded-md border border-ink/20 bg-paper-soft px-4 py-3 text-sm leading-relaxed text-ink"
+                  >
+                    This account isn&rsquo;t linked to a company yet. Contact{" "}
+                    <a href="mailto:hello@abideregulatory.com" className="underline">
+                      hello@abideregulatory.com
+                    </a>{" "}
+                    to get access.
+                  </p>
+                ) : null}
+                <a
+                  href={signInUrl}
+                  className="inline-flex h-12 w-full items-center justify-center rounded-full bg-ink text-sm text-paper hover:bg-ink/90"
+                >
+                  Sign in →
+                </a>
+              </div>
             )}
           </div>
         </section>
