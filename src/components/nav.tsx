@@ -82,9 +82,6 @@ export function Sidebar({ tenantName }: { tenantName: string }) {
       </nav>
 
       <div className="flex flex-col gap-2 border-t border-ink/10 px-6 py-5">
-        <p className="text-xs leading-relaxed text-ink-60">
-          A product of <span className="text-ink">Hopatoo Innovation.</span>
-        </p>
         <a
           href="mailto:hello@abideregulatory.com"
           className="font-mono text-[11px] tracking-[0.02em] text-ink-60 hover:text-ink"
