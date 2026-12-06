@@ -119,7 +119,12 @@ export default async function InventoryPage({
                 .map(([s, n]) => `${n} ${s.toLowerCase()}`)
                 .join(", ")}
             </MetaChip>
-            <MetaChip>Source · operator CSV</MetaChip>
+            <MetaChip>Source · operator upload</MetaChip>
+            <MetaChip>
+              <Link href="/inventory/upload" className="underline underline-offset-4 hover:text-ink">
+                Upload wells
+              </Link>
+            </MetaChip>
           </>
         }
       />
@@ -128,8 +133,8 @@ export default async function InventoryPage({
         <div className="mt-10 rounded-md border border-dashed border-ink/25 bg-paper-soft p-12 text-center">
           <div className="eyebrow">No wells yet</div>
           <p className="mx-auto mt-4 max-w-md font-light text-xl leading-snug tracking-tightish text-ink">
-            Upload a CSV of your well list to begin.{" "}
-            <em className="text-ink-60">Ingestion worker lands in Phase 2.</em>
+            Upload your well list to begin.{" "}
+            <em className="text-ink-60">Each row is matched to the AER before it&apos;s added.</em>
           </p>
         </div>
       ) : (

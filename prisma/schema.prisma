@@ -27,19 +27,20 @@ model Tenant {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  users         Membership[]
-  wells         Well[]
-  closurePlans  ClosurePlan[]
-  uploads       Upload[]
+  users        Membership[]
+  wells        Well[]
+  closurePlans ClosurePlan[]
+  uploads      Upload[]
+  uploadRows   UploadRow[]
 }
 
 model User {
-  id          String   @id @default(cuid())
-  workosId    String?  @unique
-  email       String   @unique
-  name        String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(cuid())
+  workosId  String?  @unique
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   memberships Membership[]
 }
@@ -85,28 +86,28 @@ enum MatchConfidence {
 }
 
 model Well {
-  id             String         @id @default(cuid())
-  tenantId       String
-  licenceNumber  String         // operator-entered licence number
-  uwi            String?        // Unique Well Identifier
-  surfaceLat     Float?
-  surfaceLon     Float?
-  status         WellStatus     @default(UNKNOWN)
+  id              String          @id @default(cuid())
+  tenantId        String
+  licenceNumber   String // operator-entered licence number
+  uwi             String? // Unique Well Identifier
+  surfaceLat      Float?
+  surfaceLon      Float?
+  status          WellStatus      @default(UNKNOWN)
   matchConfidence MatchConfidence @default(NO_MATCH)
-  aerMatchedAt   DateTime?
-  inactiveSince  DateTime?
+  aerMatchedAt    DateTime?
+  inactiveSince   DateTime?
 
   // Four-figure cost model surfaces — never conflate these
-  aerOfficialLiabilityCents  BigInt?   // AER-published Directive 011 figure
-  aerDerivedLiabilityCents   BigInt?   // our calc using same methodology on public inputs
-  operatorAssumptionCents    BigInt?   // tenant's own cost assumption
+  aerOfficialLiabilityCents BigInt? // AER-published Directive 011 figure
+  aerDerivedLiabilityCents  BigInt? // our calc using same methodology on public inputs
+  operatorAssumptionCents   BigInt? // tenant's own cost assumption
   // scenario outputs live in ClosurePlanLine
 
   rawPayload Json?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  tenant           Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   closurePlanLines ClosurePlanLine[]
 
   @@unique([tenantId, licenceNumber])
@@ -114,17 +115,98 @@ model Well {
   @@index([tenantId, matchConfidence])
 }
 
-model Upload {
-  id        String   @id @default(cuid())
-  tenantId  String
-  filename  String
-  rowCount  Int
-  uploadedByUserId String?
-  uploadedAt DateTime @default(now())
+enum UploadStatus {
+  REVIEW
+  IMPORTED
+  DISCARDED
+}
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+model Upload {
+  id               String       @id @default(cuid())
+  tenantId         String
+  filename         String
+  rowCount         Int
+  uploadedByUserId String?
+  uploadedAt       DateTime     @default(now())
+  status           UploadStatus @default(REVIEW)
+  aerRelease       String? // ST37 release the rows were matched against
+  importedCount    Int          @default(0)
+  committedAt      DateTime?
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  rows   UploadRow[]
 
   @@index([tenantId, uploadedAt])
+}
+
+enum RowDecision {
+  PENDING
+  ACCEPTED
+  SKIPPED
+  IMPORTED
+}
+
+// One row of a customer upload, held for review before it touches Well.
+model UploadRow {
+  id        String @id @default(cuid())
+  tenantId  String
+  uploadId  String
+  rowNumber Int // spreadsheet row, header = row 1
+  raw       Json // cells exactly as uploaded
+
+  licenceNumber           String? // normalised 7-digit
+  uwi                     String? // normalised 16-char
+  status                  WellStatus?
+  inactiveSince           DateTime?
+  operatorAssumptionCents BigInt?
+  surfaceLat              Float?
+  surfaceLon              Float?
+  errors                  String[] // blocking; row cannot import
+  warnings                String[]
+
+  match       MatchConfidence @default(NO_MATCH)
+  matchReason String?
+  aerUwi      String? // suggested AerWell
+  candidates  String[] // other plausible AerWell UWIs
+  decision    RowDecision     @default(PENDING)
+  wellId      String?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  upload Upload @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+
+  @@unique([uploadId, rowNumber])
+  @@index([tenantId, uploadId])
+}
+
+// ─── AER REFERENCE DATA (public, not tenant-scoped) ────────────
+
+// ST37 List of Wells in Alberta, one row per wellbore (UWI).
+model AerWell {
+  uwi           String   @id // normalised 16-char
+  licenceNumber String // normalised 7-digit
+  licenseeCode  String?
+  licenseeName  String?
+  wellName      String?
+  status        String? // AER status text as published
+  fluid         String?
+  surfaceLat    Float?
+  surfaceLon    Float?
+  release       String // e.g. "ST37 2026-12"
+  updatedAt     DateTime @updatedAt
+
+  @@index([licenceNumber])
+  @@index([licenseeCode])
+}
+
+model AerDatasetRelease {
+  id         String   @id @default(cuid())
+  dataset    String // "ST37"
+  release    String // e.g. "ST37 2026-12"
+  rowCount   Int
+  sourceFile String?
+  loadedAt   DateTime @default(now())
+
+  @@index([dataset, loadedAt])
 }
 
 // ─── CLOSURE PLANNING ──────────────────────────────────────────
@@ -137,15 +219,15 @@ enum ScenarioKind {
 }
 
 model ClosurePlan {
-  id          String       @id @default(cuid())
-  tenantId    String
-  name        String
-  kind        ScenarioKind @default(CUSTOM)
-  horizonYears Int         @default(5)
-  startYear   Int
-  notes       String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id           String       @id @default(cuid())
+  tenantId     String
+  name         String
+  kind         ScenarioKind @default(CUSTOM)
+  horizonYears Int          @default(5)
+  startYear    Int
+  notes        String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
   tenant Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   lines  ClosurePlanLine[]
@@ -154,14 +236,14 @@ model ClosurePlan {
 }
 
 model ClosurePlanLine {
-  id            String      @id @default(cuid())
-  tenantId      String
-  closurePlanId String
-  wellId        String
-  plannedYear   Int
+  id               String     @id @default(cuid())
+  tenantId         String
+  closurePlanId    String
+  wellId           String
+  plannedYear      Int
   plannedCostCents BigInt
-  costSource    CostSource  @default(MODEL)
-  createdAt     DateTime    @default(now())
+  costSource       CostSource @default(MODEL)
+  createdAt        DateTime   @default(now())
 
   plan ClosurePlan @relation(fields: [closurePlanId], references: [id], onDelete: Cascade)
   well Well        @relation(fields: [wellId], references: [id], onDelete: Cascade)
@@ -170,35 +252,35 @@ model ClosurePlanLine {
 }
 
 enum CostSource {
-  AER_OFFICIAL      // Figure 1 — AER-published
-  AER_DERIVED       // Figure 2 — our calc, same methodology, public inputs
+  AER_OFFICIAL // Figure 1 — AER-published
+  AER_DERIVED // Figure 2 — our calc, same methodology, public inputs
   OPERATOR_ASSUMPTION // Figure 3 — tenant's entry
-  MODEL             // Figure 4 — scenario output
+  MODEL // Figure 4 — scenario output
 }
 
 // ─── REGULATORY ASSISTANT (for RAG) ────────────────────────────
 
 model Directive {
-  id           String   @id @default(cuid())
-  code         String   @unique // e.g. "D-088", "D-011", "M-023"
-  title        String
+  id             String    @id @default(cuid())
+  code           String    @unique // e.g. "D-088", "D-011", "M-023"
+  title          String
   currentVersion String?
-  effectiveDate DateTime?
-  sourceUrl     String?
+  effectiveDate  DateTime?
+  sourceUrl      String?
   lastVerifiedAt DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   sections DirectiveSection[]
 }
 
 model DirectiveSection {
-  id          String   @id @default(cuid())
-  directiveId String
-  sectionRef  String   // e.g. "§4", "Appendix B"
-  heading     String?
-  body        String
-  effectiveDate DateTime?
+  id             String    @id @default(cuid())
+  directiveId    String
+  sectionRef     String // e.g. "§4", "Appendix B"
+  heading        String?
+  body           String
+  effectiveDate  DateTime?
   lastVerifiedAt DateTime?
   // embedding Unsupported("vector(1536)")?
 
