@@ -3,6 +3,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import { db } from "@/lib/db";
 import { getTenantContext } from "@/lib/tenant";
 import { analyseWells, CLOSURE_QUOTA_FACTS, type WellAnalysis } from "@/lib/liability";
+import { pdfSafe } from "@/lib/pdf-text";
 
 const query = z.object({
   format: z.enum(["pdf", "csv"]),
@@ -24,20 +25,6 @@ function csvCell(v: string | number | null) {
   const s = v === null ? "" : v;
   const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
-
-// The built-in Helvetica only encodes WinAnsi; anything else (CJK, macrons, the
-// Unicode minus) makes pdf-lib throw, so map lookalikes and strip accents.
-const WIN_ANSI_EXTRA = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ");
-function pdfSafe(s: string) {
-  return Array.from(s.replace(/\u2212/g, "-"))
-    .map((ch) => {
-      const c = ch.codePointAt(0)!;
-      if ((c >= 0x20 && c <= 0x7e) || (c >= 0xa0 && c <= 0xff) || WIN_ANSI_EXTRA.has(ch)) return ch;
-      const base = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      return base && base.codePointAt(0)! <= 0x7e ? base : "?";
-    })
-    .join("");
 }
 
 function totalsOf(rows: WellAnalysis[]) {
