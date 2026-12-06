@@ -1,8 +1,10 @@
 import "server-only";
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { db } from "@/lib/db";
 import { analyseWells, CLOSURE_QUOTA_FACTS } from "@/lib/liability";
 import { pdfSafe } from "@/lib/pdf-text";
+import { kindLabel } from "@/lib/documents/kinds";
+import { MERGEABLE_TYPES } from "@/lib/documents/server";
 
 // Everything the portal records about one well, gathered for an auditor or an
 // AER inspection. Read-only: building a pack never changes data.
@@ -10,7 +12,7 @@ export async function loadAuditPack(tenantId: string, wellId: string) {
   const well = await db.well.findFirst({ where: { id: wellId, tenantId } });
   if (!well) return null;
 
-  const [tenant, peers, aer, latestRelease, planLines, uploadRows] = await Promise.all([
+  const [tenant, peers, aer, latestRelease, planLines, uploadRows, documents] = await Promise.all([
     db.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }),
     // Priority is relative to the largest liability in the inventory, so score
     // against the same set of wells the inventory page shows.
@@ -33,6 +35,22 @@ export async function loadAuditPack(tenantId: string, wellId: string) {
       },
       orderBy: [{ upload: { uploadedAt: "asc" } }],
     }),
+    db.wellDocument.findMany({
+      where: { tenantId, wellId },
+      orderBy: [{ documentDate: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        kind: true,
+        title: true,
+        documentDate: true,
+        filename: true,
+        contentType: true,
+        sizeBytes: true,
+        blobPathname: true,
+        uploadedByEmail: true,
+        createdAt: true,
+      },
+    }),
   ]);
 
   const pool = peers.some((p) => p.id === well.id) ? peers : [...peers, well];
@@ -51,6 +69,7 @@ export async function loadAuditPack(tenantId: string, wellId: string) {
     aer,
     latestRelease,
     planLines,
+    documents,
     history: uploadRows.map((r) => ({
       uploadedAt: r.upload.uploadedAt,
       committedAt: r.upload.committedAt,
@@ -80,7 +99,13 @@ const COST_SOURCE: Record<string, string> = {
   MODEL: "Model",
 };
 
-export async function buildAuditPackPdf(pack: AuditPack, generatedBy: string, now = new Date()) {
+// files: document id -> file bytes, or the reason the file couldn't be fetched.
+export async function buildAuditPackPdf(
+  pack: AuditPack,
+  generatedBy: string,
+  now = new Date(),
+  files: Map<string, Uint8Array | string> = new Map(),
+) {
   const { well, analysis: a, aer, latestRelease } = pack;
   const pdf = await PDFDocument.create();
   pdf.setTitle(pdfSafe(`Well audit pack - ${well.licenceNumber}`));
@@ -95,6 +120,35 @@ export async function buildAuditPackPdf(pack: AuditPack, generatedBy: string, no
   const H = 792;
   const M = 48;
   const bottom = M + 28;
+
+  // Parse attachments up front so section 7 can say which ones made it in.
+  type Attachment = { n: number; title: string; pages?: PDFPage[]; image?: PDFImage };
+  const attachments: Attachment[] = [];
+  const inPack = new Map<string, string>();
+  for (const d of pack.documents) {
+    if (!MERGEABLE_TYPES.has(d.contentType)) {
+      inPack.set(d.id, "Listed only; download from the portal");
+      continue;
+    }
+    const f = files.get(d.id);
+    if (f === undefined || typeof f === "string") {
+      inPack.set(d.id, `Not included: ${f ?? "file not fetched"}`);
+      continue;
+    }
+    try {
+      const n = attachments.length + 1;
+      if (d.contentType === "application/pdf") {
+        const src = await PDFDocument.load(f, { updateMetadata: false });
+        attachments.push({ n, title: d.title, pages: await pdf.copyPages(src, src.getPageIndices()) });
+      } else {
+        const image = d.contentType === "image/png" ? await pdf.embedPng(f) : await pdf.embedJpg(f);
+        attachments.push({ n, title: d.title, image });
+      }
+      inPack.set(d.id, `Attachment ${n}`);
+    } catch {
+      inPack.set(d.id, "Not included: password-protected or unreadable; download from the portal");
+    }
+  }
 
   let page: PDFPage = pdf.addPage([W, H]);
   let y = H - M;
@@ -285,10 +339,33 @@ export async function buildAuditPackPdf(pack: AuditPack, generatedBy: string, no
     );
   }
 
-  section("7. Not held in this portal");
-  para(
-    "Inspection records, field reports, photos, corrective actions and AER correspondence are not stored in Abide. Attach them to this pack from your own records before submitting it.",
-  );
+  section("7. Supporting documents");
+  if (pack.documents.length === 0) {
+    para(
+      "No documents are attached to this well in the portal. Add inspection records, field reports, photos, corrective actions and AER correspondence on the well's Documents page, or attach them from your own records before submitting this pack.",
+    );
+  } else {
+    table(
+      [
+        { h: "Dated", w: 62 },
+        { h: "Kind", w: 88 },
+        { h: "Title (file)", w: 160 },
+        { h: "Added by", w: 110 },
+        { h: "In this pack", w: 96 },
+      ],
+      pack.documents.map((d) => [
+        day(d.documentDate),
+        kindLabel(d.kind),
+        `${d.title}${d.title === d.filename ? "" : ` (${d.filename})`}`,
+        `${d.uploadedByEmail}, ${day(d.createdAt)}`,
+        inPack.get(d.id) ?? "-",
+      ]),
+    );
+    y -= 4;
+    para(
+      "PDFs and images are appended after the notes as numbered attachments. Word and Excel files are listed only. Anything not attached in the portal must be added from your own records.",
+    );
+  }
 
   section("Notes");
   para(
@@ -302,10 +379,33 @@ export async function buildAuditPackPdf(pack: AuditPack, generatedBy: string, no
     8,
   );
 
+  const labels = new Map<PDFPage, string>();
+  const short = (t: string) => (t.length > 60 ? `${t.slice(0, 57)}...` : t);
+  for (const att of attachments) {
+    const label = `Attachment ${att.n}: ${short(att.title)}`;
+    if (att.pages) {
+      for (const p of att.pages) {
+        pdf.addPage(p);
+        labels.set(p, label);
+      }
+    } else if (att.image) {
+      const p = pdf.addPage([W, H]);
+      p.drawText(pdfSafe(label), { x: M, y: H - M, size: 11, font: bold, color: ink });
+      const scale = Math.min((W - 2 * M) / att.image.width, (H - 2 * M - 40) / att.image.height, 1);
+      const w = att.image.width * scale;
+      const h = att.image.height * scale;
+      p.drawImage(att.image, { x: (W - w) / 2, y: H - M - 24 - h, width: w, height: h });
+      labels.set(p, label);
+    }
+  }
+
   const pages = pdf.getPages();
   pages.forEach((p, i) => {
-    const footer = pdfSafe(`Abide well audit pack  |  Licence ${well.licenceNumber}  |  Page ${i + 1} of ${pages.length}`);
-    p.drawText(footer, { x: M, y: M - 8, size: 7.5, font, color: muted });
+    const label = labels.get(p);
+    const footer = pdfSafe(
+      `Abide well audit pack  |  Licence ${well.licenceNumber}${label ? `  |  ${label}` : ""}  |  Page ${i + 1} of ${pages.length}`,
+    );
+    p.drawText(footer, { x: M, y: Math.max(12, M - 8), size: 7.5, font, color: muted });
   });
 
   return pdf.save();
