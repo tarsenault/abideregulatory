@@ -86,7 +86,7 @@ export default async function ReportsPage() {
   );
 }
 
-export function StatusPill({ status }: { status: "DRAFT" | "APPROVED" }) {
+function StatusPill({ status }: { status: "DRAFT" | "APPROVED" }) {
   return status === "APPROVED" ? (
     <span className="inline-flex rounded-full border border-ink/35 px-2.5 py-0.5 font-mono text-[11px] text-ink">Approved</span>
   ) : (
