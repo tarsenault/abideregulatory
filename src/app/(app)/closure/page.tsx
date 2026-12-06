@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getTenantContext } from "@/lib/tenant";
 import { db } from "@/lib/db";
 import { analyseWells, fmtYears } from "@/lib/liability";
@@ -61,6 +62,11 @@ export default async function ClosurePage() {
             <MetaChip>Tenant · {ctx.tenantSlug}</MetaChip>
             <MetaChip>Directive 088 · Licensee quota</MetaChip>
             <MetaChip>Horizon · 5 years</MetaChip>
+            <MetaChip>
+              <Link href="/closure/spend" className="underline underline-offset-4 hover:text-ink">
+                Record actual closure spend
+              </Link>
+            </MetaChip>
           </>
         }
       />
