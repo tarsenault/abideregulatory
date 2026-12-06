@@ -188,6 +188,13 @@ export default async function InventoryPage({
                       <td className="px-5 py-4">
                         <div className="font-mono text-xs text-ink">{r.licenceNumber}</div>
                         <div className="mt-1 font-mono text-[11px] text-ink-60">{r.uwi ?? "—"}</div>
+                        <a
+                          href={`/api/wells/${r.id}/audit-pack`}
+                          className="mt-2 inline-flex font-mono text-[11px] text-ink-60 underline underline-offset-4 hover:text-ink"
+                          aria-label={`Download audit pack for licence ${r.licenceNumber}`}
+                        >
+                          Audit pack (PDF)
+                        </a>
                       </td>
                       <td className="px-5 py-4">
                         <span
