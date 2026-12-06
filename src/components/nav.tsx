@@ -8,6 +8,7 @@ const NAV = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/inventory", label: "Well inventory" },
   { href: "/closure", label: "Closure planning" },
+  { href: "/reports", label: "Compliance reports" },
   { href: "/assistant", label: "Regulatory assistant" },
   { href: "/settings", label: "Settings" },
 ] as const;
@@ -20,7 +21,7 @@ export function MobileNav({ tenantName }: { tenantName: string }) {
   const pathname = usePathname();
 
   return (
-    <div className="border-b border-ink/10 bg-paper-soft lg:hidden">
+    <div className="border-b border-ink/10 bg-paper-soft lg:hidden print:!hidden">
       <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-4">
         <Brand size="sm" />
         <p className="truncate font-mono text-[11px] tracking-[0.02em] text-ink-60">
@@ -55,7 +56,7 @@ export function Sidebar({ tenantName }: { tenantName: string }) {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden w-64 shrink-0 flex-col border-r border-ink/10 bg-paper-soft lg:flex">
+    <aside className="hidden w-64 shrink-0 flex-col border-r border-ink/10 bg-paper-soft lg:flex print:!hidden">
       <div className="border-b border-ink/10 px-6 pb-6 pt-7">
         <Brand size="md" />
         <p className="mt-4 font-mono text-[11px] tracking-[0.02em] text-ink-60">

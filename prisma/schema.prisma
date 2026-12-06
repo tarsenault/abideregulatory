@@ -27,11 +27,89 @@ model Tenant {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  users        Membership[]
-  wells        Well[]
-  closurePlans ClosurePlan[]
-  uploads      Upload[]
-  uploadRows   UploadRow[]
+  users            Membership[]
+  wells            Well[]
+  closurePlans     ClosurePlan[]
+  uploads          Upload[]
+  uploadRows       UploadRow[]
+  aiQueries        AiQuery[]
+  aiPrivacyChanges AiPrivacyChange[]
+  complianceReports ComplianceReport[]
+
+  aiAddonEnabled      Boolean @default(false)
+  aiMonthlyTokenLimit Int     @default(2000000)
+
+  // What the assistant may see. Defaults are the most private settings.
+  aiShareFinancials  Boolean   @default(false)
+  aiShareUploads     Boolean   @default(false)
+  aiMaskIdentifiers  Boolean   @default(true)
+  aiZeroRetention    Boolean   @default(false)
+  aiPrivacyUpdatedAt DateTime?
+  aiPrivacyUpdatedBy String?
+}
+
+model AiPrivacyChange {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  userEmail String
+  before    Json
+  after     Json
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+}
+
+enum ReportStatus {
+  DRAFT
+  APPROVED
+}
+
+// Monthly compliance report. Figures are computed by the portal and frozen in
+// `metrics`; the AI only drafts `narrative`. Nothing leaves the portal until a
+// person approves it.
+model ComplianceReport {
+  id              String       @id @default(cuid())
+  tenantId        String
+  period          String // "2026-11"
+  status          ReportStatus @default(DRAFT)
+  metrics         Json
+  narrative       String?
+  narrativeSource String? // "ai" | "edited" | null
+  narrativeModel  String?
+  narrativeError  String?
+  generatedAt     DateTime     @default(now())
+  generatedBy     String // user email, or "scheduled"
+  approvedAt      DateTime?
+  approvedBy      String?
+  events          Json         @default("[]")
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, period])
+  @@index([tenantId, status])
+}
+
+// One row per assistant question: usage metering and audit trail.
+model AiQuery {
+  id           String   @id @default(cuid())
+  tenantId     String
+  userId       String
+  question     String
+  toolNames    String[]
+  model        String
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  privacy      Json?
+  createdAt    DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
 }
 
 model User {
@@ -275,16 +353,18 @@ model Directive {
 }
 
 model DirectiveSection {
-  id             String    @id @default(cuid())
+  id             String                       @id @default(cuid())
   directiveId    String
+  chunk          Int // order within the directive
+  page           Int?
   sectionRef     String // e.g. "§4", "Appendix B"
   heading        String?
   body           String
   effectiveDate  DateTime?
   lastVerifiedAt DateTime?
-  // embedding Unsupported("vector(1536)")?
+  embedding      Unsupported("vector(1536)")?
 
   directive Directive @relation(fields: [directiveId], references: [id], onDelete: Cascade)
 
-  @@unique([directiveId, sectionRef])
+  @@unique([directiveId, chunk])
 }
