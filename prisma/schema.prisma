@@ -34,6 +34,7 @@ model Tenant {
   uploadRows       UploadRow[]
   aiQueries        AiQuery[]
   aiPrivacyChanges AiPrivacyChange[]
+  complianceReports ComplianceReport[]
 
   aiAddonEnabled      Boolean @default(false)
   aiMonthlyTokenLimit Int     @default(2000000)
@@ -59,6 +60,38 @@ model AiPrivacyChange {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, createdAt])
+}
+
+enum ReportStatus {
+  DRAFT
+  APPROVED
+}
+
+// Monthly compliance report. Figures are computed by the portal and frozen in
+// `metrics`; the AI only drafts `narrative`. Nothing leaves the portal until a
+// person approves it.
+model ComplianceReport {
+  id              String       @id @default(cuid())
+  tenantId        String
+  period          String // "2026-11"
+  status          ReportStatus @default(DRAFT)
+  metrics         Json
+  narrative       String?
+  narrativeSource String? // "ai" | "edited" | null
+  narrativeModel  String?
+  narrativeError  String?
+  generatedAt     DateTime     @default(now())
+  generatedBy     String // user email, or "scheduled"
+  approvedAt      DateTime?
+  approvedBy      String?
+  events          Json         @default("[]")
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, period])
+  @@index([tenantId, status])
 }
 
 // One row per assistant question: usage metering and audit trail.

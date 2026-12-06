@@ -10,7 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar tenantName={session.tenantSlug} />
       <MobileNav tenantName={session.tenantSlug} />
       <main className="min-w-0 flex-1 overflow-y-auto">
-        <header className="flex items-center justify-between gap-4 border-b border-ink/10 bg-paper px-5 py-4 md:px-8 lg:px-12 lg:py-5">
+        <header className="flex items-center justify-between gap-4 print:hidden border-b border-ink/10 bg-paper px-5 py-4 md:px-8 lg:px-12 lg:py-5">
           <div className="flex min-w-0 items-center gap-6 font-mono text-[11px] tracking-[0.02em] text-ink-45">
             <span className="whitespace-nowrap">
               As of <span className="text-ink-60">{today}</span>
