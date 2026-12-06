@@ -27,15 +27,38 @@ model Tenant {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  users        Membership[]
-  wells        Well[]
-  closurePlans ClosurePlan[]
-  uploads      Upload[]
-  uploadRows   UploadRow[]
-  aiQueries    AiQuery[]
+  users            Membership[]
+  wells            Well[]
+  closurePlans     ClosurePlan[]
+  uploads          Upload[]
+  uploadRows       UploadRow[]
+  aiQueries        AiQuery[]
+  aiPrivacyChanges AiPrivacyChange[]
 
   aiAddonEnabled      Boolean @default(false)
   aiMonthlyTokenLimit Int     @default(2000000)
+
+  // What the assistant may see. Defaults are the most private settings.
+  aiShareFinancials  Boolean   @default(false)
+  aiShareUploads     Boolean   @default(false)
+  aiMaskIdentifiers  Boolean   @default(true)
+  aiZeroRetention    Boolean   @default(false)
+  aiPrivacyUpdatedAt DateTime?
+  aiPrivacyUpdatedBy String?
+}
+
+model AiPrivacyChange {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  userEmail String
+  before    Json
+  after     Json
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
 }
 
 // One row per assistant question: usage metering and audit trail.
@@ -48,6 +71,7 @@ model AiQuery {
   model        String
   inputTokens  Int      @default(0)
   outputTokens Int      @default(0)
+  privacy      Json?
   createdAt    DateTime @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)

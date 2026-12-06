@@ -1,10 +1,20 @@
 import { getTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/auth";
 import { PageHeader, Section, Rule, MetaChip } from "@/components/page-chrome";
+import { AiPrivacyForm } from "@/components/settings/ai-privacy-form";
+import { getAiPrivacy, PRIVACY_EDIT_ROLES } from "@/lib/ai/privacy";
 
 export default async function SettingsPage() {
   const ctx = await getTenantContext();
   const session = await requireSession();
+  const privacy = await getAiPrivacy(ctx.tenantId);
+  const updated = privacy.updatedAt
+    ? `Last changed ${new Intl.DateTimeFormat("en-CA", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "America/Edmonton",
+      }).format(privacy.updatedAt)}${privacy.updatedBy ? ` by ${privacy.updatedBy}` : ""}`
+    : null;
 
   const rows = [
     { label: "Tenant name", value: ctx.tenantSlug, mono: true },
@@ -45,6 +55,25 @@ export default async function SettingsPage() {
             </div>
           ))}
         </dl>
+      </Section>
+
+      <Rule />
+
+      <Section eyebrow="AI privacy" title="What the assistant can see">
+        <p className="-mt-2 mb-8 max-w-2xl text-pretty text-sm leading-relaxed text-ink-60">
+          These apply to every question your organization asks the assistant. Your Abide reports and
+          pages are unaffected. Each change is recorded with who made it.
+        </p>
+        <AiPrivacyForm
+          values={{
+            shareFinancials: privacy.shareFinancials,
+            shareUploads: privacy.shareUploads,
+            maskIdentifiers: privacy.maskIdentifiers,
+            zeroRetention: privacy.zeroRetention,
+          }}
+          canEdit={PRIVACY_EDIT_ROLES.has(ctx.role)}
+          updated={updated}
+        />
       </Section>
 
       <Rule />

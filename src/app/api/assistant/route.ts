@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { createComplianceAgent } from "@/lib/ai/agent";
 import { getAiEntitlement } from "@/lib/ai/entitlement";
 import { CHAT_MODEL } from "@/lib/ai/models";
+import { IdentifierMask } from "@/lib/ai/masking";
+import { getAiPrivacy, isZeroRetentionError, privacySnapshot } from "@/lib/ai/privacy";
 
 export const maxDuration = 60;
 
@@ -51,7 +53,34 @@ export async function POST(req: Request) {
     return Response.json({ error: `Keep questions under ${MAX_QUESTION_CHARS} characters.` }, { status: 413 });
   }
 
-  const agent = createComplianceAgent({ tenantId: session.tenantId, tenantSlug: session.tenantSlug });
+  const privacy = privacySnapshot(await getAiPrivacy(session.tenantId));
+  const identities = privacy.maskIdentifiers
+    ? await db.well.findMany({
+        where: { tenantId: session.tenantId },
+        select: { id: true, licenceNumber: true, uwi: true },
+      })
+    : [];
+  const mask = new IdentifierMask(session.tenantId, identities, privacy.maskIdentifiers);
+
+  // The user's own typed identifiers are swapped for codes too, so nothing
+  // identifying reaches the model even if the question names a well.
+  const modelMessages = mask.enabled
+    ? messages.map((m) =>
+        m.role === "user"
+          ? ({
+              ...m,
+              parts: m.parts.map((p) => (p.type === "text" ? { ...p, text: mask.scrub(p.text) } : p)),
+            } as UIMessage)
+          : m,
+      )
+    : messages;
+
+  const agent = createComplianceAgent({
+    tenantId: session.tenantId,
+    tenantSlug: session.tenantSlug,
+    privacy,
+    mask,
+  });
   const toolNames = new Set<string>();
   let inputTokens = 0;
   let outputTokens = 0;
@@ -69,6 +98,7 @@ export async function POST(req: Request) {
           model: CHAT_MODEL,
           inputTokens,
           outputTokens,
+          privacy,
         },
       })
       .catch((err) => console.error("assistant usage log failed", err));
@@ -76,7 +106,7 @@ export async function POST(req: Request) {
 
   return createAgentUIStreamResponse({
     agent,
-    uiMessages: messages,
+    uiMessages: modelMessages,
     abortSignal: req.signal,
     onStepEnd: (step) => {
       inputTokens += step.usage?.inputTokens ?? 0;
@@ -87,6 +117,9 @@ export async function POST(req: Request) {
     onError: (error) => {
       console.error("assistant stream failed", error);
       void logUsage();
+      if (privacy.zeroRetention && isZeroRetentionError(error)) {
+        return "Zero data retention is required in your privacy settings, but no eligible AI provider was available. It needs a Vercel Pro or Enterprise plan. An owner can change this in Settings.";
+      }
       return "The assistant couldn't finish that answer. Try again.";
     },
   });

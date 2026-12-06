@@ -2,7 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { useState, type KeyboardEvent } from "react";
+import { useMemo, useState, type KeyboardEvent } from "react";
 import type { ComplianceAgentUIMessage } from "@/lib/ai/agent";
 
 const SUGGESTIONS = [
@@ -22,6 +22,44 @@ const TOOL_LABEL: Record<string, string> = {
 };
 
 type Part = ComplianceAgentUIMessage["parts"][number];
+type Legend = Map<string, string>;
+
+const CODE_SPLIT = /(\b[WR]-[0-9A-Z]{6}\b)/g;
+
+// The model only ever sees codes like W-7K2Q9A. Tool outputs carry a legend of
+// code -> real identifier that never goes back to the model; use it to show
+// the user their real UWIs and licence numbers.
+function collectLegend(messages: ComplianceAgentUIMessage[]): Legend {
+  const legend: Legend = new Map();
+  for (const m of messages) {
+    for (const part of m.parts) {
+      if (!part.type.startsWith("tool-")) continue;
+      const out = (part as { state?: string; output?: unknown }).output;
+      if (!out || typeof out !== "object" || !("legend" in out)) continue;
+      const entries = (out as { legend?: Record<string, string> }).legend;
+      if (entries) for (const [code, label] of Object.entries(entries)) legend.set(code, label);
+    }
+  }
+  return legend;
+}
+
+function Unmasked({ text, legend }: { text: string; legend: Legend }) {
+  if (legend.size === 0) return <>{text}</>;
+  return (
+    <>
+      {text.split(CODE_SPLIT).map((seg, i) => {
+        const label = legend.get(seg);
+        return label ? (
+          <span key={i} className="font-mono text-[0.9em]" title={`Shared with the assistant as ${seg}`}>
+            {label}
+          </span>
+        ) : (
+          seg
+        );
+      })}
+    </>
+  );
+}
 
 function Citations({ part }: { part: Extract<Part, { type: "tool-searchDirectives" }> }) {
   if (part.state !== "output-available" || !part.output.available) return null;
@@ -65,7 +103,7 @@ function Citations({ part }: { part: Extract<Part, { type: "tool-searchDirective
   );
 }
 
-function AssistantParts({ parts }: { parts: Part[] }) {
+function AssistantParts({ parts, legend }: { parts: Part[]; legend: Legend }) {
   const tools = parts.filter((p) => p.type.startsWith("tool-"));
   const used = [...new Set(tools.map((p) => TOOL_LABEL[p.type.slice(5)] ?? "Used a tool"))];
   return (
@@ -77,7 +115,7 @@ function AssistantParts({ parts }: { parts: Part[] }) {
         if (part.type === "text") {
           return (
             <p key={i} className="whitespace-pre-wrap text-pretty text-base leading-relaxed text-ink">
-              {part.text}
+              <Unmasked text={part.text} legend={legend} />
             </p>
           );
         }
@@ -94,6 +132,7 @@ export function ComplianceChat() {
     transport: new DefaultChatTransport({ api: "/api/assistant" }),
   });
   const busy = status === "submitted" || status === "streaming";
+  const legend = useMemo(() => collectLegend(messages), [messages]);
 
   const ask = (text: string) => {
     const q = text.trim();
@@ -142,7 +181,7 @@ export function ComplianceChat() {
                   {m.parts.map((p) => (p.type === "text" ? p.text : "")).join("")}
                 </p>
               ) : (
-                <AssistantParts parts={m.parts} />
+                <AssistantParts parts={m.parts} legend={legend} />
               )}
             </li>
           ))}

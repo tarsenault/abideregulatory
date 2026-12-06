@@ -3,10 +3,21 @@ import { PageHeader, Section, Rule, MetaChip } from "@/components/page-chrome";
 import { ComplianceChat } from "@/components/assistant/compliance-chat";
 import { getAiEntitlement } from "@/lib/ai/entitlement";
 import { listDirectives } from "@/lib/ai/directives";
+import { getAiPrivacy } from "@/lib/ai/privacy";
 
 export default async function AssistantPage() {
   const ctx = await getTenantContext();
-  const [entitlement, directives] = await Promise.all([getAiEntitlement(ctx.tenantId), listDirectives()]);
+  const [entitlement, directives, privacy] = await Promise.all([
+    getAiEntitlement(ctx.tenantId),
+    listDirectives(),
+    getAiPrivacy(ctx.tenantId),
+  ]);
+  const shared = [
+    privacy.maskIdentifiers ? "IDs hidden" : "IDs shared",
+    privacy.shareFinancials ? "costs shared" : "costs not shared",
+    privacy.shareUploads ? "uploads shared" : "uploads not shared",
+    privacy.zeroRetention ? "zero retention" : "no training",
+  ].join(", ");
   const usedPct = entitlement.monthlyLimit
     ? Math.min(100, Math.round((entitlement.usedThisMonth / entitlement.monthlyLimit) * 100))
     : 0;
@@ -56,6 +67,12 @@ export default async function AssistantPage() {
               </span>
               <span>
                 This month · <span className="text-ink">{usedPct}% of allowance used</span>
+              </span>
+              <span>
+                Privacy · <span className="text-ink">{shared}</span> ·{" "}
+                <a href="/settings" className="text-ink underline underline-offset-2 hover:no-underline">
+                  Settings
+                </a>
               </span>
             </div>
             {entitlement.remaining <= 0 ? (

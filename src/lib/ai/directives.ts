@@ -35,9 +35,13 @@ export async function listDirectives() {
 
 export async function searchDirectivePassages(
   query: string,
-  { code, limit = 6 }: { code?: string; limit?: number } = {},
+  {
+    code,
+    limit = 6,
+    providerOptions,
+  }: { code?: string; limit?: number; providerOptions?: Parameters<typeof embed>[0]["providerOptions"] } = {},
 ): Promise<DirectivePassage[]> {
-  const { embedding } = await embed({ model: EMBEDDING_MODEL, value: query });
+  const { embedding } = await embed({ model: EMBEDDING_MODEL, value: query, providerOptions });
   const vector = `[${embedding.join(",")}]`;
   const rows = await db.$queryRaw<
     {
