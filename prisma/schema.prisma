@@ -32,6 +32,27 @@ model Tenant {
   closurePlans ClosurePlan[]
   uploads      Upload[]
   uploadRows   UploadRow[]
+  aiQueries    AiQuery[]
+
+  aiAddonEnabled      Boolean @default(false)
+  aiMonthlyTokenLimit Int     @default(2000000)
+}
+
+// One row per assistant question: usage metering and audit trail.
+model AiQuery {
+  id           String   @id @default(cuid())
+  tenantId     String
+  userId       String
+  question     String
+  toolNames    String[]
+  model        String
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
 }
 
 model User {
@@ -275,16 +296,18 @@ model Directive {
 }
 
 model DirectiveSection {
-  id             String    @id @default(cuid())
+  id             String                       @id @default(cuid())
   directiveId    String
+  chunk          Int // order within the directive
+  page           Int?
   sectionRef     String // e.g. "§4", "Appendix B"
   heading        String?
   body           String
   effectiveDate  DateTime?
   lastVerifiedAt DateTime?
-  // embedding Unsupported("vector(1536)")?
+  embedding      Unsupported("vector(1536)")?
 
   directive Directive @relation(fields: [directiveId], references: [id], onDelete: Cascade)
 
-  @@unique([directiveId, sectionRef])
+  @@unique([directiveId, chunk])
 }

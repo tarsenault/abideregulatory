@@ -1,8 +1,15 @@
 import { getTenantContext } from "@/lib/tenant";
 import { PageHeader, Section, Rule, MetaChip } from "@/components/page-chrome";
+import { ComplianceChat } from "@/components/assistant/compliance-chat";
+import { getAiEntitlement } from "@/lib/ai/entitlement";
+import { listDirectives } from "@/lib/ai/directives";
 
 export default async function AssistantPage() {
   const ctx = await getTenantContext();
+  const [entitlement, directives] = await Promise.all([getAiEntitlement(ctx.tenantId), listDirectives()]);
+  const usedPct = entitlement.monthlyLimit
+    ? Math.min(100, Math.round((entitlement.usedThisMonth / entitlement.monthlyLimit) * 100))
+    : 0;
 
   return (
     <div>
@@ -20,38 +27,49 @@ export default async function AssistantPage() {
         }
       />
 
-      <Section eyebrow="Example" title="A grounded answer looks like this">
-        <div className="overflow-hidden rounded-md bg-ink text-paper">
-          <div className="px-7 py-6">
-            <div className="font-mono text-[11px] tracking-[0.02em] text-paper/60">
-              Question
-            </div>
-            <p className="mt-4 max-w-2xl font-light text-2xl leading-snug tracking-tightish">
-              &ldquo;What changed in{" "}
-              <em className="text-paper/70">Bulletin 2026-18</em>?&rdquo;
+      <Section>
+        {!entitlement.enabled ? (
+          <div className="rounded-md border border-ink/10 bg-paper-soft p-8 md:p-10">
+            <div className="eyebrow">AI add-on</div>
+            <p className="mt-4 max-w-2xl text-pretty text-xl font-light leading-snug">
+              Ask questions about your wells and the AER directives in plain language, with every
+              requirement cited to its directive and section.
             </p>
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink-60">
+              The assistant isn&apos;t enabled for your organization yet.
+            </p>
+            <a
+              href="mailto:hello@abideregulatory.com?subject=Enable%20the%20AI%20add-on"
+              className="mt-6 inline-flex rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-paper"
+            >
+              Ask us to turn it on
+            </a>
           </div>
-          <div className="border-t border-paper/10 px-7 py-6">
-            <div className="font-mono text-[11px] tracking-[0.02em] text-paper/60">
-              Answer
-            </div>
-            <p className="mt-4 max-w-2xl text-base leading-relaxed text-paper">
-              Section 4 of Directive 088 now uses the term{" "}
-              <em className="">&ldquo;licensee quota&rdquo;</em> in
-              place of &ldquo;mandatory closure spend.&rdquo; The underlying
-              calculation is unchanged; language is updated to match D-013 vocabulary.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px] tracking-[0.02em] text-paper/60">
+        ) : (
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-[11px] tracking-[0.02em] text-ink-45">
               <span>
-                Source · <span className="text-paper">D-088 §4</span>
+                Directives loaded ·{" "}
+                <span className="text-ink">
+                  {directives.length ? directives.map((d) => d.code).join(", ") : "none yet"}
+                </span>
               </span>
-              <span className="h-3 w-px bg-paper/25" />
-              <span>Effective · Apr 2026</span>
-              <span className="h-3 w-px bg-paper/25" />
-              <span>Last verified · 2026-12-01</span>
+              <span>
+                This month · <span className="text-ink">{usedPct}% of allowance used</span>
+              </span>
             </div>
+            {entitlement.remaining <= 0 ? (
+              <p role="status" className="rounded-md border border-ink/15 px-4 py-3 text-sm text-ink-60">
+                This month&apos;s assistant allowance is used up. It resets on the 1st.
+              </p>
+            ) : (
+              <ComplianceChat />
+            )}
+            <p className="text-xs leading-relaxed text-ink-45">
+              Guidance only, not a regulatory determination. Confirm requirements against the AER source before acting.
+            </p>
           </div>
-        </div>
+        )}
       </Section>
 
       <Rule />
@@ -86,20 +104,6 @@ export default async function AssistantPage() {
         </div>
       </Section>
 
-      <Rule />
-
-      <Section>
-        <div className="rounded-md border border-dashed border-ink/25 bg-paper-soft p-10">
-          <div className="eyebrow">Phase 2</div>
-          <p className="mt-4 max-w-2xl font-light text-xl leading-snug tracking-tightish">
-            The assistant turns on once the AER directive corpus is ingested and
-            embedded.{" "}
-            <em className="text-ink-60">
-              The citation shape above is the contract — not a mock.
-            </em>
-          </p>
-        </div>
-      </Section>
     </div>
   );
 }
