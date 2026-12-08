@@ -17,7 +17,7 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function MobileNav({ tenantName }: { tenantName: string }) {
+export function MobileNav({ tenantName, isStaff = false }: { tenantName: string; isStaff?: boolean }) {
   const pathname = usePathname();
 
   return (
@@ -46,13 +46,20 @@ export function MobileNav({ tenantName }: { tenantName: string }) {
               </li>
             );
           })}
+          {isStaff ? (
+            <li>
+              <Link href="/admin" className="block whitespace-nowrap rounded-full border border-ink/20 px-4 py-2 text-sm leading-[1.3] text-ink-soft hover:bg-ink/5">
+                Staff console
+              </Link>
+            </li>
+          ) : null}
         </ul>
       </nav>
     </div>
   );
 }
 
-export function Sidebar({ tenantName }: { tenantName: string }) {
+export function Sidebar({ tenantName, isStaff = false }: { tenantName: string; isStaff?: boolean }) {
   const pathname = usePathname();
 
   return (
@@ -83,6 +90,11 @@ export function Sidebar({ tenantName }: { tenantName: string }) {
       </nav>
 
       <div className="flex flex-col gap-2 border-t border-ink/10 px-6 py-5">
+        {isStaff ? (
+          <Link href="/admin" className="font-mono text-[11px] tracking-[0.02em] text-ink hover:underline">
+            Staff console →
+          </Link>
+        ) : null}
         <a
           href="mailto:hello@abideregulatory.com"
           className="font-mono text-[11px] tracking-[0.02em] text-ink-60 hover:text-ink"

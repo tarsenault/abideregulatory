@@ -3,6 +3,8 @@ import { Brand } from "@/components/brand";
 import { env } from "@/lib/env";
 import { stubLoginAction } from "./actions";
 import { isSignedInWithoutAccess } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getStaff } from "@/lib/admin/staff";
 
 export default async function LoginPage() {
   const isStub = env.AUTH_MODE === "stub";
@@ -12,6 +14,7 @@ export default async function LoginPage() {
     const { getSignInUrl } = await import("@workos-inc/authkit-nextjs");
     signInUrl = await getSignInUrl();
     noAccess = await isSignedInWithoutAccess();
+    if (noAccess && (await getStaff())) redirect("/admin");
   }
   return (
     <main className="min-h-screen bg-paper text-ink">

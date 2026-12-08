@@ -42,6 +42,9 @@ model Tenant {
   // AER business associate code the tenant holds licences under (e.g. "A1B2").
   aerLicenseeCode String?
 
+  // Annual closure spend target in CAD, set by the licensee. Null means not set.
+  closureSpendTarget Decimal? @db.Decimal(14, 2)
+
   aiAddonEnabled      Boolean @default(false)
   aiMonthlyTokenLimit Int     @default(2000000)
 
@@ -126,7 +129,23 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Abide staff can open the admin console. Set only by scripts/set-staff.ts.
+  isStaff Boolean @default(false)
+
   memberships Membership[]
+}
+
+// Every change made through the staff admin console.
+model AdminAuditEvent {
+  id         String   @id @default(cuid())
+  actorId    String
+  actorEmail String
+  tenantId   String?
+  action     String
+  detail     Json
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, createdAt])
 }
 
 enum Role {
@@ -481,6 +500,9 @@ model ActionItem {
   lastSeenAt     DateTime       @default(now())
   clearedAt      DateTime?
   updatedByEmail String?
+  aiPlan         String?
+  aiPlanAt       DateTime?
+  aiPlanModel    String?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 

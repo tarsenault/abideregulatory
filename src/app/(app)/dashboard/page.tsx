@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { getTenantContext, tenantDashboardKpis } from "@/lib/tenant";
 import { db } from "@/lib/db";
+import { loadRollup } from "@/lib/action-plan/rollup";
+import { TopRisks } from "@/components/action-plan/top-risks";
+import { albertaToday } from "@/lib/closure-spend/categories";
 import {
   PageHeader,
   Section,
@@ -25,6 +28,15 @@ export default async function DashboardPage() {
     _sum: { operatorAssumptionCents: true },
   });
   const operatorAssumptionTotal = sumResult._sum.operatorAssumptionCents;
+  const spendYear = Number(albertaToday().slice(0, 4));
+  const [rollup, spend] = await Promise.all([
+    loadRollup(ctx.tenantId),
+    db.closureSpend.aggregate({
+      where: { tenantId: ctx.tenantId, spendYear },
+      _sum: { amountCents: true },
+    }),
+  ]);
+  const spendDollars = Number(spend._sum?.amountCents ?? 0n) / 100;
 
   return (
     <div>
@@ -69,6 +81,10 @@ export default async function DashboardPage() {
             source="pending"
           />
         </div>
+      </Section>
+
+      <Section eyebrow="Compliance against AER records" title="What needs fixing first">
+        <TopRisks rollup={rollup} spendYear={spendYear} spendDollars={spendDollars} />
       </Section>
 
       <Section eyebrow="Four-figure cost model" title="How each number earns its place">
