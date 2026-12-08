@@ -129,7 +129,23 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Abide staff can open the admin console. Set only by scripts/set-staff.ts.
+  isStaff Boolean @default(false)
+
   memberships Membership[]
+}
+
+// Every change made through the staff admin console.
+model AdminAuditEvent {
+  id         String   @id @default(cuid())
+  actorId    String
+  actorEmail String
+  tenantId   String?
+  action     String
+  detail     Json
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, createdAt])
 }
 
 enum Role {
