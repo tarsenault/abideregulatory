@@ -7,6 +7,8 @@ import { ActionItemForm } from "@/components/action-plan/action-item-form";
 import { ACTION_EDIT_ROLES, KIND_LABEL, STATUS_LABEL, priorityBand } from "@/lib/reconcile/copy";
 import { reconciliationOverview } from "@/lib/reconcile/run";
 import { displayUwi } from "@/lib/well-import/normalize";
+import { DIRECTIVE_FOR_KIND, loadRollup } from "@/lib/action-plan/rollup";
+import { ScheduleSummary } from "@/components/action-plan/schedule-summary";
 
 const VIEWS = {
   open: { label: "Open", statuses: ["OPEN", "IN_PROGRESS"] },
@@ -24,12 +26,13 @@ export default async function ActionPlanPage({ searchParams }: { searchParams: P
   const view: View = rawView && rawView in VIEWS ? (rawView as View) : "open";
   const where: Prisma.ActionItemWhereInput = { tenantId: ctx.tenantId, status: { in: VIEWS[view].statuses } };
 
-  const [items, total, counts, members, overview] = await Promise.all([
+  const [items, total, counts, members, overview, rollup] = await Promise.all([
     db.actionItem.findMany({ where, orderBy: [{ priority: "desc" }, { dueDate: "asc" }, { createdAt: "asc" }], take: LIMIT }),
     db.actionItem.count({ where }),
     db.actionItem.groupBy({ by: ["status"], where: { tenantId: ctx.tenantId }, _count: { _all: true } }),
     db.membership.findMany({ where: { tenantId: ctx.tenantId }, select: { user: { select: { email: true } } } }),
     reconciliationOverview(ctx.tenantId),
+    loadRollup(ctx.tenantId),
   ]);
   const count = (s: ActionStatus[]) => counts.filter((c) => s.includes(c.status)).reduce((n, c) => n + c._count._all, 0);
   const emails = members.map((m) => m.user.email).sort();
@@ -56,9 +59,16 @@ export default async function ActionPlanPage({ searchParams }: { searchParams: P
                 Download CSV
               </a>
             </MetaChip>
+            <MetaChip>
+              <a href="/api/action-plan-export?format=pdf" className="underline underline-offset-4 hover:text-ink">
+                Download PDF
+              </a>
+            </MetaChip>
           </>
         }
       />
+
+      {overview.lastRunAt ? <ScheduleSummary rollup={rollup} /> : null}
 
       <nav aria-label="Filter by status" className="mt-10 flex flex-wrap gap-2">
         {(Object.keys(VIEWS) as View[]).map((v) => (
@@ -104,6 +114,9 @@ export default async function ActionPlanPage({ searchParams }: { searchParams: P
                       {band} priority
                     </span>
                     <span className="font-mono text-[11px] text-ink-60">{KIND_LABEL[i.kind]}</span>
+                    <span className="font-mono text-[11px] text-ink-60" title={DIRECTIVE_FOR_KIND[i.kind].topic}>
+                      {DIRECTIVE_FOR_KIND[i.kind].code}
+                    </span>
                     {i.licenceNumber ? <span className="font-mono text-xs text-ink">{i.licenceNumber}</span> : null}
                     {i.aerUwi ? <span className="font-mono text-[11px] text-ink-60">{displayUwi(i.aerUwi)}</span> : null}
                     {overdue ? <span className="font-mono text-[11px] text-flag">Overdue</span> : null}

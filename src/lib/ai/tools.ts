@@ -11,6 +11,8 @@ import {
 import { directiveCorpusSize, listDirectives, searchDirectivePassages } from "./directives";
 import { IdentifierMask, withoutLegend, type Legend } from "./masking";
 import { gatewayProviderOptions, type AiPrivacy } from "./privacy";
+import { DIRECTIVE_FOR_KIND, loadRollup } from "@/lib/action-plan/rollup";
+import { KIND_LABEL, STATUS_LABEL, priorityBand } from "@/lib/reconcile/copy";
 
 const STATUSES = ["ACTIVE", "INACTIVE", "SUSPENDED", "ABANDONED", "RECLAIMED"] as const;
 const MATCHES = ["HIGH", "MEDIUM", "LOW", "NO_MATCH", "NOT_RUN"] as const;
@@ -23,7 +25,8 @@ export type ComplianceToolName =
   | "wellDetail"
   | "planClosure"
   | "uploadMatchIssues"
-  | "searchDirectives";
+  | "searchDirectives"
+  | "actionPlan";
 
 const FINANCIALS_OFF =
   "Your organization's AI privacy settings don't share cost or liability figures with the assistant. The Well inventory and Closure planning pages show them.";
@@ -47,6 +50,7 @@ export function activeComplianceTools(p: AiPrivacy): ComplianceToolName[] {
     ...(p.shareFinancials ? (["planClosure"] as const) : []),
     ...(p.shareUploads ? (["uploadMatchIssues"] as const) : []),
     "searchDirectives",
+    "actionPlan",
   ];
 }
 
@@ -351,6 +355,62 @@ export function createComplianceTools({
           passages,
         };
       },
+    }),
+
+    actionPlan: tool({
+      description:
+        "The operator's open AER reconciliation action plan: deficiencies ranked by priority with owner, due date, 30/60/90-day schedule bucket and the directive each type usually falls under. Use for questions about deficiencies, what to fix first, overdue or unassigned work.",
+      inputSchema: z.object({
+        bucket: z.enum(["overdue", "d30", "d60", "d90", "later"]).optional(),
+        unassignedOnly: z.boolean().default(false),
+        limit: z.number().int().min(1).max(40).default(15),
+      }),
+      execute: async ({ bucket, unassignedOnly, limit }) => {
+        const r = await loadRollup(tenantId);
+        const rows = await wells();
+        const byLicence = new Map(rows.map((w) => [w.licenceNumber, w]));
+        const legend: Legend = {};
+        const picked = r.rows
+          .filter((i) => (!bucket || i.bucket === bucket) && (!unassignedOnly || !i.ownerEmail))
+          .slice(0, limit)
+          .map((i) => {
+            const w = i.licenceNumber ? byLicence.get(i.licenceNumber) : undefined;
+            const ident = w
+              ? mask.well(w, legend)
+              : mask.enabled
+                ? { well: "[UWI hidden]" }
+                : { licenceNumber: i.licenceNumber, aerUwi: i.aerUwi };
+            return {
+              ...ident,
+              deficiency: KIND_LABEL[i.kind],
+              directive: DIRECTIVE_FOR_KIND[i.kind].code,
+              directiveTopic: DIRECTIVE_FOR_KIND[i.kind].topic,
+              title: mask.scrub(i.title, legend),
+              priorityBand: priorityBand(i.priority),
+              status: STATUS_LABEL[i.status as keyof typeof STATUS_LABEL],
+              owner: i.ownerEmail ? (mask.enabled ? "assigned" : i.ownerEmail) : null,
+              dueDate: i.dueDate ? i.dueDate.toISOString().slice(0, 10) : null,
+              schedule: i.bucket,
+              ...(money ? { planningCostDollars: round(i.exposureDollars), planningCostIsDemo: i.exposureIsDemo } : {}),
+            };
+          });
+        return {
+          today: r.today,
+          openCount: r.rows.length,
+          byPriority: r.bands,
+          schedule: r.buckets.map((b) => ({
+            bucket: b.key,
+            label: b.label,
+            count: b.count,
+            unassigned: b.unassigned,
+            ...(money ? { planningCostDollars: round(b.exposureDollars) } : {}),
+          })),
+          note: "Directive references show where each deficiency type usually falls; confirm with a qualified professional before filing.",
+          items: picked,
+          legend,
+        };
+      },
+      toModelOutput: ({ output }) => withoutLegend(output),
     }),
   };
 }

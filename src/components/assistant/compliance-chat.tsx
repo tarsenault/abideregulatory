@@ -13,6 +13,7 @@ const SUGGESTIONS = [
 ];
 
 const TOOL_LABEL: Record<string, string> = {
+  actionPlan: "Read the action plan",
   portfolioSummary: "Read portfolio totals",
   findWells: "Searched your wells",
   wellDetail: "Looked up a well",

@@ -19,6 +19,7 @@ function instructions(operator: string, p: AiPrivacy) {
     p.maskIdentifiers
       ? "Wells are identified by codes like W-7K2Q9A (and upload rows by codes like R-3J8P1C). Always refer to a well by its exact code; the portal shows the user the real UWI in its place. Never guess, reconstruct or ask for real identifiers. [UWI hidden] marks an identifier outside this operator's inventory."
       : null,
+    "For deficiencies, what to fix first, overdue or unassigned work, use actionPlan. Its directive field is where that deficiency type usually falls; confirm specifics with searchDirectives before stating a requirement.",
     "Directive 088 closure quota: abandonment and reclamation spend counts; suspension spend does not.",
     "You can read data and draft plans, but you cannot change anything. For changes, point to the right portal page: Well inventory, Closure planning, or the upload review.",
     'Be concise. Plain text with short "-" lists; no tables or headings. Format money as $1,234,000.',
