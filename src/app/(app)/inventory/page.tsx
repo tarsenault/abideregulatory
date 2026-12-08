@@ -93,6 +93,12 @@ export default async function InventoryPage({
     orderBy: [{ licenceNumber: "asc" }],
     take: 500,
   });
+  const docGroups = await db.wellDocument.groupBy({
+    by: ["wellId"],
+    where: { tenantId: ctx.tenantId },
+    _count: { _all: true },
+  });
+  const docCounts = new Map(docGroups.map((g) => [g.wellId, g._count._all]));
 
   const analysed = analyseWells(wells);
   const summary = summarise(analysed);
@@ -195,6 +201,13 @@ export default async function InventoryPage({
                         >
                           Audit pack (PDF)
                         </a>
+                        <Link
+                          href={`/inventory/${r.id}/documents`}
+                          className="mt-1 flex font-mono text-[11px] text-ink-60 underline underline-offset-4 hover:text-ink"
+                          aria-label={`Documents for licence ${r.licenceNumber}`}
+                        >
+                          Documents{docCounts.get(r.id) ? ` (${docCounts.get(r.id)})` : ""}
+                        </Link>
                       </td>
                       <td className="px-5 py-4">
                         <span
