@@ -27,16 +27,17 @@ model Tenant {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  users            Membership[]
-  wells            Well[]
-  closurePlans     ClosurePlan[]
-  closureSpends    ClosureSpend[]
-  uploads          Upload[]
-  uploadRows       UploadRow[]
-  aiQueries        AiQuery[]
-  aiPrivacyChanges AiPrivacyChange[]
+  users             Membership[]
+  wells             Well[]
+  closurePlans      ClosurePlan[]
+  closureSpends     ClosureSpend[]
+  uploads           Upload[]
+  uploadRows        UploadRow[]
+  aiQueries         AiQuery[]
+  aiPrivacyChanges  AiPrivacyChange[]
   complianceReports ComplianceReport[]
-  actionItems      ActionItem[]
+  wellDocuments     WellDocument[]
+  actionItems       ActionItem[]
 
   // AER business associate code the tenant holds licences under (e.g. "A1B2").
   aerLicenseeCode String?
@@ -194,10 +195,44 @@ model Well {
 
   tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   closurePlanLines ClosurePlanLine[]
+  documents        WellDocument[]
 
   @@unique([tenantId, licenceNumber])
   @@index([tenantId, status])
   @@index([tenantId, matchConfidence])
+}
+
+enum DocumentKind {
+  INSPECTION
+  FIELD_REPORT
+  PHOTO
+  CORRECTIVE_ACTION
+  AER_CORRESPONDENCE
+  OTHER
+}
+
+// A file attached to one well. The file lives in the private Blob store and is
+// only ever read through a tenant-checked server route; the pathname is never
+// sent to the browser.
+model WellDocument {
+  id               String       @id @default(cuid())
+  tenantId         String
+  wellId           String
+  kind             DocumentKind
+  title            String
+  documentDate     DateTime?
+  filename         String
+  contentType      String
+  sizeBytes        Int
+  blobPathname     String       @unique
+  uploadedByUserId String
+  uploadedByEmail  String
+  createdAt        DateTime     @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  well   Well   @relation(fields: [wellId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, wellId])
 }
 
 enum UploadStatus {
