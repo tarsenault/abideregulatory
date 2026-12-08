@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
-import { MAX_SPEND_CENTS, SPEND_CATEGORIES, spendYears, type SpendCategoryValue } from "@/lib/closure-spend/categories";
+import { MAX_SPEND_CENTS, SPEND_CATEGORIES, albertaToday, spendYears, type SpendCategoryValue } from "@/lib/closure-spend/categories";
 
 const EDIT_ROLES = new Set(["OWNER", "OPERATOR", "COMPLIANCE"]);
 const id = z.string().regex(/^[a-z0-9]{1,64}$/i);
@@ -30,8 +30,9 @@ function parseWorkDate(raw: FormDataEntryValue | null, year: number): Date | nul
   if (typeof raw !== "string" || raw.trim() === "") return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return "invalid";
   const d = new Date(`${raw}T00:00:00Z`);
-  if (Number.isNaN(d.getTime()) || d.getUTCFullYear() !== year) return "invalid";
-  if (d.getTime() > Date.now() + 24 * 60 * 60 * 1000) return "invalid";
+  // JS rolls dates like Feb 31 over to March, so require the date to round-trip unchanged.
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== raw) return "invalid";
+  if (d.getUTCFullYear() !== year || raw > albertaToday()) return "invalid";
   return d;
 }
 
@@ -81,7 +82,7 @@ export async function addSpend(_prev: SpendFormState, form: FormData): Promise<S
   });
 
   revalidatePath("/closure/spend");
-  return { error: null, ok: `Recorded against licence ${well.licenceNumber}.` };
+  return { error: null, ok: `Recorded ${year} spend against licence ${well.licenceNumber}.` };
 }
 
 export async function deleteSpend(spendId: string): Promise<void> {

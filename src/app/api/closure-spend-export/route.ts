@@ -47,7 +47,7 @@ function buildCsv(tenantName: string, year: number, s: Summary) {
       dollars(w.total),
       w.entries,
     ]),
-    ["Total", "", ...SPEND_CATEGORIES.map((c) => dollars(s.totals[c.value])), dollars(s.grand), s.entries.length],
+    ["Total", "", ...SPEND_CATEGORIES.map((c) => dollars(s.totals[c.value])), dollars(s.grand), s.entryCount],
     [],
     ["Entries"],
     ["Licence", "UWI", "Closure work", "Amount (CAD)", "Work date", "Invoice or AFE", "Notes", "Recorded by", "Recorded on"],
@@ -159,7 +159,7 @@ async function buildPdf(tenantName: string, generatedBy: string, year: number, s
       String(w.entries),
     ]);
   }
-  row(["Total", "", ...SPEND_CATEGORIES.map((c) => money(s.totals[c.value])), money(s.grand), String(s.entries.length)], bold);
+  row(["Total", "", ...SPEND_CATEGORIES.map((c) => money(s.totals[c.value])), money(s.grand), String(s.entryCount)], bold);
 
   y -= 16;
   for (const n of notes(year)) {

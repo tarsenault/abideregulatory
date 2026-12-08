@@ -16,8 +16,18 @@ export function categoryLabel(v: string) {
 
 // The AER reports closure spend by calendar year; the current year and the
 // previous few are the only ones a licensee is still reporting or correcting.
+// Today's date in Alberta as YYYY-MM-DD, so the year doesn't roll over at 5pm on Dec 31.
+export function albertaToday(now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Edmonton",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
 export function spendYears(now = new Date()) {
-  const current = now.getUTCFullYear();
+  const current = Number(albertaToday(now).slice(0, 4));
   const years: number[] = [];
   for (let y = current; y >= Math.max(FIRST_SPEND_YEAR, current - 5); y--) years.push(y);
   return years;

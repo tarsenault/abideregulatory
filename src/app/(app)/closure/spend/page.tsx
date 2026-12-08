@@ -172,8 +172,13 @@ export default async function ClosureSpendPage({ searchParams }: { searchParams:
       {hasSpend ? (
         <section aria-labelledby="entries" className="mt-12 flex flex-col gap-4">
           <h2 id="entries" className="text-[28px] font-light leading-tight tracking-[-0.015em]">
-            Entries <span className="font-mono text-base text-ink-60">({summary.entries.length})</span>
+            Entries <span className="font-mono text-base text-ink-60">({summary.entryCount})</span>
           </h2>
+          {summary.entryCount > summary.entries.length ? (
+            <p className="text-sm leading-relaxed text-ink-60">
+              {`Showing the ${summary.entries.length} most recent entries. Totals above include all ${summary.entryCount}.`}
+            </p>
+          ) : null}
           <ul className="divide-y divide-ink/10 rounded-md border border-ink/10 bg-paper-soft">
             {summary.entries.map((e) => (
               <li key={e.id} className="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
