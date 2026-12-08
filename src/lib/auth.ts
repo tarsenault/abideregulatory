@@ -21,6 +21,7 @@ export type Session = {
 };
 
 const STUB_COOKIE = "abide_stub_session";
+const ACTIVE_TENANT_COOKIE = "abide_active_tenant";
 
 export async function getSession(): Promise<Session | null> {
   if (env.AUTH_MODE === "stub") {
@@ -50,11 +51,22 @@ export async function getSession(): Promise<Session | null> {
     await db.user.update({ where: { id: dbUser.id }, data: { workosId: user.id } });
   }
 
-  const membership = await db.membership.findFirst({
-    where: { userId: dbUser.id },
-    orderBy: { createdAt: "asc" },
-    include: { tenant: true },
-  });
+  // The active-client cookie is only a preference. It is honoured solely when
+  // this user holds a membership in that tenant; anything else falls back to
+  // their oldest membership.
+  const preferredTenantId = (await cookies()).get(ACTIVE_TENANT_COOKIE)?.value;
+  const membership =
+    (preferredTenantId
+      ? await db.membership.findFirst({
+          where: { userId: dbUser.id, tenantId: preferredTenantId },
+          include: { tenant: true },
+        })
+      : null) ??
+    (await db.membership.findFirst({
+      where: { userId: dbUser.id },
+      orderBy: { createdAt: "asc" },
+      include: { tenant: true },
+    }));
   if (!membership) return null;
 
   return {
@@ -78,6 +90,51 @@ export async function requireSession(): Promise<Session> {
   const session = await getSession();
   if (!session) redirect("/login");
   return session;
+}
+
+export type ClientMembership = { tenantId: string; name: string; role: Session["role"] };
+
+export async function listClientMemberships(userId: string): Promise<ClientMembership[]> {
+  const { db } = await import("./db");
+  const rows = await db.membership.findMany({
+    where: { userId },
+    select: { tenantId: true, role: true, tenant: { select: { name: true } } },
+    orderBy: { tenant: { name: "asc" } },
+  });
+  return rows.map((r) => ({ tenantId: r.tenantId, name: r.tenant.name, role: r.role }));
+}
+
+// Switches the signed-in user's active client. Returns false unless the user
+// holds a membership in the requested tenant.
+export async function setActiveTenant(tenantId: string): Promise<boolean> {
+  const session = await getSession();
+  if (!session) return false;
+
+  const { db } = await import("./db");
+  const membership = await db.membership.findUnique({
+    where: { userId_tenantId: { userId: session.userId, tenantId } },
+    include: { tenant: true },
+  });
+  if (!membership) return false;
+
+  if (env.AUTH_MODE === "stub") {
+    await setStubSession({
+      ...session,
+      tenantId: membership.tenantId,
+      tenantSlug: membership.tenant.slug,
+      role: membership.role,
+    });
+    return true;
+  }
+
+  (await cookies()).set(ACTIVE_TENANT_COOKIE, membership.tenantId, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
+  return true;
 }
 
 // Dev-only: issues a stub session cookie. Never exposed in production.
@@ -104,7 +161,9 @@ export async function workosLogoutUrl(returnTo: string): Promise<string | null> 
   if (env.AUTH_MODE !== "workos") return null;
   const { withAuth, getWorkOS } = await import("@workos-inc/authkit-nextjs");
   const { sessionId } = await withAuth();
-  (await cookies()).delete("wos-session");
+  const jar = await cookies();
+  jar.delete("wos-session");
+  jar.delete(ACTIVE_TENANT_COOKIE);
   if (!sessionId) return null;
   return getWorkOS().userManagement.getLogoutUrl({ sessionId, returnTo });
 }

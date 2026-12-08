@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Brand } from "./brand";
+import { ClientSwitcher, type SwitcherClient } from "./client-switcher";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard" },
@@ -17,7 +18,14 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function MobileNav({ tenantName, isStaff = false }: { tenantName: string; isStaff?: boolean }) {
+type NavProps = {
+  tenantName: string;
+  isStaff?: boolean;
+  clients?: SwitcherClient[];
+  activeTenantId: string;
+};
+
+export function MobileNav({ tenantName, isStaff = false, clients = [], activeTenantId }: NavProps) {
   const pathname = usePathname();
 
   return (
@@ -28,6 +36,11 @@ export function MobileNav({ tenantName, isStaff = false }: { tenantName: string;
           Operator · <span className="text-ink">{tenantName}</span>
         </p>
       </div>
+      {clients.length > 1 ? (
+        <div className="px-5 pb-3">
+          <ClientSwitcher clients={clients} activeTenantId={activeTenantId} />
+        </div>
+      ) : null}
       <nav aria-label="Portal" className="overflow-x-auto [scrollbar-width:none]">
         <ul className="flex w-max gap-1 px-3 pb-3">
           {NAV.map((item) => {
@@ -59,7 +72,7 @@ export function MobileNav({ tenantName, isStaff = false }: { tenantName: string;
   );
 }
 
-export function Sidebar({ tenantName, isStaff = false }: { tenantName: string; isStaff?: boolean }) {
+export function Sidebar({ tenantName, isStaff = false, clients = [], activeTenantId }: NavProps) {
   const pathname = usePathname();
 
   return (
@@ -69,6 +82,11 @@ export function Sidebar({ tenantName, isStaff = false }: { tenantName: string; i
         <p className="mt-4 font-mono text-[11px] tracking-[0.02em] text-ink-60">
           Operator · <span className="text-ink">{tenantName}</span>
         </p>
+        {clients.length > 1 ? (
+          <div className="mt-4">
+            <ClientSwitcher clients={clients} activeTenantId={activeTenantId} />
+          </div>
+        ) : null}
       </div>
 
       <nav aria-label="Portal" className="flex flex-1 flex-col gap-1 px-3 py-6">
