@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { PageHeader, Rule, MetaChip } from "@/components/page-chrome";
 import { LiabilitySummary, DemoTag } from "@/components/inventory/liability-summary";
 import { ReconciliationPanel } from "@/components/inventory/reconciliation-panel";
+import { reconciliationOverview } from "@/lib/reconcile/run";
 import {
   analyseWells,
   summarise,
@@ -95,6 +96,7 @@ export default async function InventoryPage({
   });
 
   const analysed = analyseWells(wells);
+  const recon = await reconciliationOverview(ctx.tenantId);
   const summary = summarise(analysed);
   const rows = sortRows(analysed, sort);
   const total = wells.length;
@@ -141,11 +143,7 @@ export default async function InventoryPage({
         <>
           <LiabilitySummary s={summary} wellCount={total} />
 
-          <ReconciliationPanel
-            rows={analysed}
-            lastRunAt={summary.lastRunAt}
-            canEdit={EDIT_ROLES.has(ctx.role)}
-          />
+          <ReconciliationPanel {...recon} canEdit={EDIT_ROLES.has(ctx.role)} />
 
           <section aria-labelledby="wells-heading" className="mt-12">
             <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">

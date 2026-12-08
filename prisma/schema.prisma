@@ -36,6 +36,10 @@ model Tenant {
   aiQueries        AiQuery[]
   aiPrivacyChanges AiPrivacyChange[]
   complianceReports ComplianceReport[]
+  actionItems      ActionItem[]
+
+  // AER business associate code the tenant holds licences under (e.g. "A1B2").
+  aerLicenseeCode String?
 
   aiAddonEnabled      Boolean @default(false)
   aiMonthlyTokenLimit Int     @default(2000000)
@@ -176,6 +180,7 @@ model Well {
   aerMatchedAt    DateTime?
   inactiveSince   DateTime?
   closureSpends   ClosureSpend[]
+  actionItems     ActionItem[]
 
   // Four-figure cost model surfaces — never conflate these
   aerOfficialLiabilityCents BigInt? // AER-published Directive 011 figure
@@ -401,4 +406,52 @@ model DirectiveSection {
   directive Directive @relation(fields: [directiveId], references: [id], onDelete: Cascade)
 
   @@unique([directiveId, chunk])
+}
+
+enum DeficiencyKind {
+  NOT_ON_AER
+  IDENTIFIER_MISMATCH
+  LICENSEE_MISMATCH
+  STATUS_MISMATCH
+  CLOSURE_NOT_REFLECTED
+  MISSING_FROM_FILES
+}
+
+enum ActionStatus {
+  OPEN
+  IN_PROGRESS
+  DONE
+  DISMISSED
+}
+
+// One row per deficiency found by reconciliation against AER records.
+// key is stable across runs so owner, due date and status survive re-runs.
+model ActionItem {
+  id             String         @id @default(cuid())
+  tenantId       String
+  key            String
+  kind           DeficiencyKind
+  wellId         String?
+  aerUwi         String?
+  licenceNumber  String?
+  title          String
+  detail         String
+  recommendation String
+  priority       Int
+  status         ActionStatus   @default(OPEN)
+  ownerEmail     String?
+  dueDate        DateTime?
+  note           String?
+  detectedAt     DateTime       @default(now())
+  lastSeenAt     DateTime       @default(now())
+  clearedAt      DateTime?
+  updatedByEmail String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  well   Well?  @relation(fields: [wellId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, key])
+  @@index([tenantId, status])
 }

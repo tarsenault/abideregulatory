@@ -2,12 +2,17 @@ import { getTenantContext } from "@/lib/tenant";
 import { requireSession } from "@/lib/auth";
 import { PageHeader, Section, Rule, MetaChip } from "@/components/page-chrome";
 import { AiPrivacyForm } from "@/components/settings/ai-privacy-form";
+import { LicenseeCodeForm } from "@/components/settings/licensee-code-form";
+import { db } from "@/lib/db";
 import { getAiPrivacy, PRIVACY_EDIT_ROLES } from "@/lib/ai/privacy";
 
 export default async function SettingsPage() {
   const ctx = await getTenantContext();
   const session = await requireSession();
-  const privacy = await getAiPrivacy(ctx.tenantId);
+  const [privacy, tenant] = await Promise.all([
+    getAiPrivacy(ctx.tenantId),
+    db.tenant.findUniqueOrThrow({ where: { id: ctx.tenantId }, select: { aerLicenseeCode: true } }),
+  ]);
   const updated = privacy.updatedAt
     ? `Last changed ${new Intl.DateTimeFormat("en-CA", {
         dateStyle: "medium",
@@ -56,6 +61,18 @@ export default async function SettingsPage() {
           ))}
         </dl>
       </Section>
+
+      <Rule />
+
+      <div id="licensee" className="scroll-mt-24">
+        <Section eyebrow="AER licensee" title="The code AER lists your wells under">
+          <p className="-mt-2 mb-8 max-w-2xl text-pretty text-sm leading-relaxed text-ink-60">
+            Reconciliation uses it to find wells AER lists under your code that are missing from your files, and wells
+            in your files that AER lists under another licensee. It&apos;s on your AER well licences and in OneStop.
+          </p>
+          <LicenseeCodeForm code={tenant.aerLicenseeCode} canEdit={ctx.role === "OWNER" || ctx.role === "COMPLIANCE"} />
+        </Section>
+      </div>
 
       <Rule />
 

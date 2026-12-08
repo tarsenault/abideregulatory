@@ -1,105 +1,83 @@
-import { applyReconFix, markReconReviewed, runReconciliation } from "@/app/(app)/inventory/actions";
-import { SubmitButton } from "@/components/submit-button";
-import { REASON_COPY, type WellAnalysis } from "@/lib/liability";
+import Link from "next/link";
+import type { DeficiencyKind } from "@prisma/client";
+import { RunReconciliationButton } from "@/components/inventory/run-reconciliation-button";
+import { KIND_LABEL, KIND_ORDER } from "@/lib/reconcile/copy";
 
 function fmtRunAt(iso: string) {
-  return new Date(iso).toLocaleString("en-CA", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "America/Edmonton",
-  });
+  return new Date(iso).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Edmonton" });
 }
 
 export function ReconciliationPanel({
-  rows,
   lastRunAt,
+  release,
+  licenseeCode,
+  openByKind,
+  openTotal,
   canEdit,
 }: {
-  rows: WellAnalysis[];
   lastRunAt: string | null;
+  release: string | null;
+  licenseeCode: string | null;
+  openByKind: Partial<Record<string, number>>;
+  openTotal: number;
   canEdit: boolean;
 }) {
-  const matched = rows.filter((r) => r.match === "HIGH" || r.match === "MEDIUM").length;
-  const unmatched = rows.filter((r) => r.match === "NO_MATCH");
-  const open = unmatched.filter((r) => !r.reviewedAt);
-  const reviewed = unmatched.length - open.length;
-
+  const kinds = KIND_ORDER.filter((k) => (openByKind[k] ?? 0) > 0);
   return (
     <section aria-labelledby="recon-heading" className="mt-10 rounded-md border border-ink/10 bg-paper-soft">
-      <div className="flex flex-col gap-5 border-b border-ink/10 p-6 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-5 border-b border-ink/10 p-6 md:flex-row md:items-start md:justify-between">
         <div className="flex flex-col gap-2">
           <h2 id="recon-heading" className="eyebrow">
-            Reconciliation against the AER Well Licence List
+            Reconciliation against AER records
           </h2>
-          {lastRunAt ? (
-            <p className="text-base text-ink">
-              Last run {fmtRunAt(lastRunAt)} · {matched} of {rows.length} matched
-              {open.length ? ` · ${open.length} need attention` : ""}
-              {reviewed ? ` · ${reviewed} reviewed` : ""}
-            </p>
-          ) : (
-            <p className="text-base text-ink">
-              Not run yet. Run it to match your wells to AER records and fill in the AER-derived figures.
-            </p>
-          )}
+          <p className="text-base text-ink">
+            {lastRunAt
+              ? `Last run ${fmtRunAt(lastRunAt)} · ${openTotal} open deficienc${openTotal === 1 ? "y" : "ies"}`
+              : "Not run yet. Run it to check your well files against AER licence, licensee, status and closure records."}
+          </p>
           <p className="font-mono text-[11px] tracking-[0.02em] text-ink-45">
-            Demo run · figures are illustrative until the live AER importer is connected
+            {release ? `Source · AER ST37 well list, ${release}` : "No AER release loaded yet"}
+            {licenseeCode ? ` · Licensee code ${licenseeCode}` : ""}
           </p>
         </div>
         {canEdit ? (
-          <form action={runReconciliation}>
-            <SubmitButton pendingLabel="Reconciling…">
-              {lastRunAt ? "Run reconciliation again" : "Run reconciliation"}
-            </SubmitButton>
-          </form>
+          <RunReconciliationButton hasRun={Boolean(lastRunAt)} />
         ) : (
           <p className="text-sm text-ink-60">Ask an owner, operator or compliance user to run it.</p>
         )}
       </div>
 
-      {lastRunAt && unmatched.length > 0 ? (
-        <ul className="divide-y divide-ink/10">
-          {unmatched.map((r) => {
-            const copy = r.reconReason ? REASON_COPY[r.reconReason] : null;
-            return (
-              <li key={r.id} className="flex flex-col gap-4 p-6 lg:flex-row lg:items-start lg:justify-between">
-                <div className="flex max-w-3xl flex-col gap-2">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-mono text-xs text-ink">{r.licenceNumber}</span>
-                    <span className="font-mono text-[11px] text-ink-60">{r.uwi ?? "No UWI"}</span>
-                    <span
-                      className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[11px] tracking-[0.02em] ${
-                        r.reviewedAt ? "border-ink/15 text-ink-45" : "border-flag/50 text-flag"
-                      }`}
-                    >
-                      {r.reviewedAt ? "Reviewed" : "Needs attention"}
-                    </span>
-                  </div>
-                  <p className="text-sm font-medium text-ink">{copy?.title ?? "No AER record found"}</p>
-                  <p className="text-sm leading-relaxed text-ink-60">
-                    {copy
-                      ? copy.detail({ licenceNumber: r.licenceNumber, suggestion: r.suggestion })
-                      : "Check the licence number and UWI against your records."}
-                  </p>
-                </div>
-                {canEdit && !r.reviewedAt ? (
-                  <div className="flex flex-wrap gap-2">
-                    {copy?.fixLabel && r.suggestion ? (
-                      <form action={applyReconFix.bind(null, r.id)}>
-                        <SubmitButton pendingLabel="Fixing…">{copy.fixLabel(r.suggestion)}</SubmitButton>
-                      </form>
-                    ) : null}
-                    <form action={markReconReviewed.bind(null, r.id)}>
-                      <SubmitButton pendingLabel="Saving…" variant="secondary">
-                        Mark reviewed
-                      </SubmitButton>
-                    </form>
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+      {!licenseeCode ? (
+        <p className="border-b border-ink/10 px-6 py-4 text-sm leading-relaxed text-ink-60">
+          Add your AER licensee code in{" "}
+          <Link href="/settings#licensee" className="text-ink underline underline-offset-4">
+            Settings
+          </Link>{" "}
+          to also find wells AER lists under your code that are missing from your files, and wells AER lists under
+          someone else.
+        </p>
+      ) : null}
+
+      {lastRunAt ? (
+        <div className="flex flex-col gap-4 p-6 md:flex-row md:items-center md:justify-between">
+          {kinds.length ? (
+            <ul className="flex flex-wrap gap-2">
+              {kinds.map((k) => (
+                <li key={k} className="rounded-full border border-flag/40 px-3 py-1 font-mono text-[11px] text-flag">
+                  {KIND_LABEL[k as DeficiencyKind]} · {openByKind[k]}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-ink-60">No open deficiencies. Your well files agree with AER records.</p>
+          )}
+          <Link
+            href="/inventory/action-plan"
+            className="inline-flex items-center self-start rounded-full border border-ink/20 px-4 py-2 text-sm text-ink transition-colors hover:border-ink/40 md:self-auto"
+          >
+            Open action plan
+          </Link>
+        </div>
       ) : null}
     </section>
   );
