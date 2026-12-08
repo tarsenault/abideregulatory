@@ -30,6 +30,7 @@ model Tenant {
   users            Membership[]
   wells            Well[]
   closurePlans     ClosurePlan[]
+  closureSpends    ClosureSpend[]
   uploads          Upload[]
   uploadRows       UploadRow[]
   aiQueries        AiQuery[]
@@ -175,6 +176,7 @@ model Well {
   matchConfidence MatchConfidence @default(NO_MATCH)
   aerMatchedAt    DateTime?
   inactiveSince   DateTime?
+  closureSpends   ClosureSpend[]
 
   // Four-figure cost model surfaces — never conflate these
   aerOfficialLiabilityCents BigInt? // AER-published Directive 011 figure
@@ -369,6 +371,38 @@ enum CostSource {
   AER_DERIVED // Figure 2 — our calc, same methodology, public inputs
   OPERATOR_ASSUMPTION // Figure 3 — tenant's entry
   MODEL // Figure 4 — scenario output
+}
+
+// Directive 088 closure work categories. Suspension is deliberately absent:
+// suspension costs do not count toward the closure quota.
+enum SpendCategory {
+  ABANDONMENT
+  SITE_ASSESSMENT
+  REMEDIATION
+  RECLAMATION
+}
+
+// Actual closure spend recorded against one well, for the annual Directive 088
+// report the licensee files in OneStop. Planned figures stay in ClosurePlanLine.
+model ClosureSpend {
+  id              String        @id @default(cuid())
+  tenantId        String
+  wellId          String
+  spendYear       Int
+  category        SpendCategory
+  amountCents     BigInt
+  workDate        DateTime?
+  reference       String? // invoice or AFE number
+  notes           String?
+  recordedById    String
+  recordedByEmail String
+  createdAt       DateTime      @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  well   Well   @relation(fields: [wellId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, spendYear])
+  @@index([tenantId, wellId])
 }
 
 // ─── REGULATORY ASSISTANT (for RAG) ────────────────────────────
