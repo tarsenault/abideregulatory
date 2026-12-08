@@ -5,15 +5,18 @@ import type { DeficiencyKind, WellStatus } from "@prisma/client";
 import type { AerLite, MatchResult } from "@/lib/well-import/match";
 import { displayUwi } from "@/lib/well-import/normalize";
 
-export type AerClass = "ABANDONED" | "ZONE_ABANDONED" | "SUSPENDED" | "OPERATING" | "OTHER" | "UNKNOWN";
+export type AerClass = "ABANDONED" | "ZONE_ABANDONED" | "REENTERED" | "SUSPENDED" | "OPERATING" | "OTHER" | "UNKNOWN";
 
 // ST37 mixes well status ("FLOWING", "ABANDONED ZONE") with licence status
 // ("Issued", "Amended") and casing varies, so compare on a coarse class only.
 // "ABANDONED ZONE" means one zone was abandoned, not the whole wellbore, so the
-// well is not closed and still carries liability.
+// well is not closed and still carries liability. "ABANDONED & RE-ENTERED" and
+// "Re-Entered" mean the wellbore was opened again after abandonment, so it is
+// not closed either. Check re-entry first: those labels also contain "ABANDON".
 export function classifyAerStatus(status: string | null): AerClass {
   const s = (status ?? "").toUpperCase().trim();
   if (!s) return "UNKNOWN";
+  if (/RE-?ENTER/.test(s)) return "REENTERED";
   if (s.includes("ABANDON") && s.includes("ZONE")) return "ZONE_ABANDONED";
   if (s.includes("ABANDON")) return "ABANDONED";
   if (s.includes("SUSP")) return "SUSPENDED";
@@ -57,6 +60,8 @@ function statusFinding(w: PortalWell, aer: AerLite): Omit<Finding, "key" | "kind
         return say(80, "Confirm the abandonment was submitted to the AER in OneStop. Until AER records show it, the well still counts as active liability.");
       if (c === "ZONE_ABANDONED")
         return say(80, "AER shows only a zone abandoned, not the whole wellbore. Complete the full abandonment and submit it in OneStop. Until then the well still counts as active liability.");
+      if (c === "REENTERED")
+        return say(85, "AER shows the wellbore was re-entered after abandonment, so it is open again. Update the status here, and plan and submit a new abandonment in OneStop. Until then the well counts as active liability.");
       return null;
     case "ACTIVE":
       if (c === "ABANDONED") return say(70, "Check the well file: AER shows it abandoned. Update the status here if AER is right, or contact the AER if it isn't.");
@@ -167,10 +172,14 @@ export function reconcile(input: {
         detail:
           aerClass === "ZONE_ABANDONED"
             ? `${dollars} of abandonment spend is recorded for this well, but AER ST37 only shows a zone abandoned (${aerStatusText(aer)}), not the whole wellbore.`
+            : aerClass === "REENTERED"
+            ? `${dollars} of abandonment spend is recorded for this well, but AER ST37 shows it re-entered (${aerStatusText(aer)}), so the wellbore is open again.`
             : `${dollars} of abandonment spend is recorded for this well, but AER ST37 still lists it as ${aerStatusText(aer)}.`,
         recommendation:
           aerClass === "ZONE_ABANDONED"
             ? "If the full abandonment is done, submit it in OneStop so AER records show the wellbore closed. If not, plan the remaining work. Keep the spend in your Directive 088 report either way."
+            : aerClass === "REENTERED"
+            ? "Check whether this spend is for a new abandonment after the re-entry. If it is, submit it in OneStop so AER records show the wellbore closed again. Keep the spend in your Directive 088 report either way."
             : "Submit or check the abandonment in OneStop so AER records show the well closed, and keep the spend in your Directive 088 report.",
         priority: 85,
       });
@@ -181,7 +190,7 @@ export function reconcile(input: {
     .filter((a) => !claimed.has(a.uwi))
     .map((a) => {
       const c = classifyAerStatus(a.status);
-      const priority = { SUSPENDED: 60, ZONE_ABANDONED: 50, OPERATING: 45, ABANDONED: 35, OTHER: 30, UNKNOWN: 30 }[c];
+      const priority = { SUSPENDED: 60, REENTERED: 55, ZONE_ABANDONED: 50, OPERATING: 45, ABANDONED: 35, OTHER: 30, UNKNOWN: 30 }[c];
       return { a, priority };
     })
     .sort((x, y) => y.priority - x.priority || x.a.uwi.localeCompare(y.a.uwi));
