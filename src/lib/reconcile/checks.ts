@@ -84,7 +84,7 @@ export function reconcile(input: {
   licenseeCode: string | null;
   abandonmentSpendCents: Map<string, bigint>;
   aerUnderCode: AerLite[];
-}): { findings: Finding[]; missingTotal: number } {
+}): { findings: Finding[]; missingTotal: number; missingKeys: Set<string> } {
   const findings: Finding[] = [];
   const claimed = new Set<string>();
 
@@ -185,5 +185,8 @@ export function reconcile(input: {
     });
   }
 
-  return { findings, missingTotal: missing.length };
+  // Every still-missing well, including ones past MISSING_LIMIT, so the runner
+  // doesn't mark them resolved just because they weren't listed this time.
+  const missingKeys = new Set(missing.map(({ a }) => `MISSING_FROM_FILES:${a.uwi}`));
+  return { findings, missingTotal: missing.length, missingKeys };
 }
