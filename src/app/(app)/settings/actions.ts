@@ -60,3 +60,33 @@ export async function updateAiPrivacy(
   revalidatePath("/assistant");
   return { status: "saved", message: "Saved. New questions use these settings." };
 }
+
+export type LicenseeFormState = { status: "idle" | "saved" | "error"; message?: string };
+
+const LICENSEE_EDIT_ROLES = new Set(["OWNER", "COMPLIANCE"]);
+
+export async function updateLicenseeCode(_prev: LicenseeFormState, formData: FormData): Promise<LicenseeFormState> {
+  const ctx = await getTenantContext();
+  if (!LICENSEE_EDIT_ROLES.has(ctx.role)) {
+    return { status: "error", message: "Only an owner or compliance user can change the licensee code." };
+  }
+  const raw = String(formData.get("code") ?? "").trim().toUpperCase();
+  if (raw && !/^[A-Z0-9]{4,5}$/.test(raw)) {
+    return { status: "error", message: "AER licensee codes are 4 or 5 letters and numbers, like A1B2." };
+  }
+  if (raw) {
+    const onAer = await db.aerWell.count({ where: { licenseeCode: raw } });
+    if (!onAer) return { status: "error", message: `AER lists no wells under ${raw}. Check the code on your AER licence.` };
+    await db.tenant.update({ where: { id: ctx.tenantId }, data: { aerLicenseeCode: raw } });
+    revalidatePath("/settings");
+    revalidatePath("/inventory");
+    return {
+      status: "saved",
+      message: `Saved. AER lists ${onAer.toLocaleString("en-CA")} wellbore${onAer === 1 ? "" : "s"} under ${raw}. Run reconciliation to compare them with your files.`,
+    };
+  }
+  await db.tenant.update({ where: { id: ctx.tenantId }, data: { aerLicenseeCode: null } });
+  revalidatePath("/settings");
+  revalidatePath("/inventory");
+  return { status: "saved", message: "Licensee code removed." };
+}
